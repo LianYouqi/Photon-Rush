@@ -18,6 +18,18 @@ HIT_RADIUS = 26
 AIM_LIMIT = 75                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
+# Audio (files go in assets/sounds and assets/music, see assets/README.md)
+SFX_VOLUME = 0.8               # 0.0 - 1.0
+MUSIC_VOLUME = 0.5             # 0.0 - 1.0
+
+# Visual feedback
+EFFECTS = True                 # particles, popups, screen shake, flashes
+SHAKE_SHOT = 2                 # screen shake strength (px) when firing
+SHAKE_HIT = 5                  # ... when a target is hit
+SHAKE_KILL = 9                 # ... when a player is eliminated
+SHAKE_DECAY = 30               # how fast shake dies down (px/s)
+TARGET_COLOR = (235, 64, 52)
+
 # Aim guide: dashed line showing where the laser will go
 AIM_GUIDE = True               # set False to hide it
 AIM_DASH = 14                  # length of each dash

@@ -16,7 +16,7 @@ BORDER = (70, 82, 110)
 TEXT = (230, 235, 245)
 DIM = (130, 140, 165)
 RED = (255, 90, 90)
-TARGET_RED = (235, 64, 52)
+TARGET_RED = C.TARGET_COLOR
 
 # Unit-sized outlines, pointing along +x so they can be rotated to face inward.
 SHAPES = {
@@ -53,7 +53,11 @@ class Renderer:
     OVERLAY_PAD = 40
 
     def __init__(self, screen):
-        self.screen = screen
+        # Everything is drawn onto an off-screen canvas, then copied to the real
+        # display; that copy is where screen shake and flashes are applied.
+        self.display = screen
+        self.screen = pygame.Surface(screen.get_size())
+        self._effects = None
         self.fonts = {}
         # Covers the arena plus the blasters that stick out past its edges.
         self.overlay = pygame.Surface((C.ARENA + 2 * self.OVERLAY_PAD, C.ARENA + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
@@ -75,8 +79,9 @@ class Renderer:
         return (int(C.ARENA_X + x), int(C.ARENA_Y + y))
 
     # ---- frame ---------------------------------------------------------
-    def draw(self, game: Game, dt=0.0):
+    def draw(self, game: Game, dt=0.0, effects=None):
         self.t += dt
+        self._effects = effects
         self.screen.fill(BG)
         self.draw_arena(game)
         if game.phase == "ready":
@@ -87,9 +92,15 @@ class Renderer:
         self.draw_header(game)
         self.draw_scores(game)
 
+        offset = effects.shake_offset() if effects else (0, 0)
+        self.display.fill(BG)
+        self.display.blit(self.screen, offset)
+        if effects:
+            effects.draw_flash(self.display)
+
     def draw_header(self, game):
         self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
-        self.text("F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
+        self.text("M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
         secs = int(math.ceil(game.time_left))
         color = TEXT
         if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:
@@ -123,6 +134,8 @@ class Renderer:
             self.draw_beam(b)
         for p in game.players:
             self.draw_blaster(p)
+        if self._effects:
+            self._effects.draw(self)
 
     def draw_rail(self, p: Player):
         (x0, y0), (x1, y1) = (self.to_screen(*self._edge_pt(p, s)) for s in (0.0, 1.0))

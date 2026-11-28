@@ -145,6 +145,7 @@ class Game:
         self.spawn_timer = 0.0
         self.time_left = float(self.round_seconds)
         self.phase = "playing"
+        self.events.append(("round_start",))
 
     def ranking(self):
         return sorted(self.players, key=lambda p: (-p.kills, p.deaths, p.idx))
@@ -222,6 +223,7 @@ class Game:
             if self.time_left <= 0:
                 self.time_left = 0.0
                 self.phase = "over"
+                self.events.append(("round_end",))
                 playing = False
 
         for b in self.beams:
@@ -242,6 +244,7 @@ class Game:
                     p.alive = True
                     p.respawn_left = 0.0
                     p.protect_left = C.SPAWN_PROTECT
+                    self.events.append(("respawn", p.idx))
 
         if not playing:
             return
@@ -267,7 +270,7 @@ class Game:
                     self.targets.remove(victim)
                     self.pops.append(Pop(victim.x, victim.y))
                     shooter.kills += 1
-                    self.events.append(("target", shooter.idx))
+                    self.events.append(("target", shooter.idx, victim.x, victim.y))
             elif victim.alive:
                 victim.alive = False
                 victim.respawn_left = C.RESPAWN_SECONDS

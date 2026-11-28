@@ -7,6 +7,8 @@ import pygame
 from input.controller import KEYMAPS, KeyboardController
 
 from . import config as C
+from .audio import AudioManager
+from .effects import Effects
 from .model import Game
 from .render import Renderer
 
@@ -26,6 +28,8 @@ def main(argv=None):
     game = Game(args.players, args.time)
     controllers = [KeyboardController(KEYMAPS[i], C.AIM_LIMIT) for i in range(args.players)]
     renderer = Renderer(screen)
+    audio = AudioManager()
+    effects = Effects()
 
     running = True
     while running:
@@ -36,18 +40,25 @@ def main(argv=None):
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
+                elif event.key == pygame.K_m:
+                    audio.toggle_mute()
                 elif event.key == pygame.K_F11:
                     pygame.display.toggle_fullscreen()
                 elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and game.phase != "playing":
                     game.start()
 
         game.update(dt, [c.poll(dt) for c in controllers])
-        game.events.clear()  # audio/effects will consume these later
-        renderer.draw(game, dt)
+        audio.update(game)
+        audio.handle(game.events)
+        effects.handle(game.events, game)
+        effects.update(dt)
+        game.events.clear()
+        renderer.draw(game, dt, effects)
         pygame.display.flip()
 
     for c in controllers:
         c.close()
+    audio.close()
     pygame.quit()
 
 
