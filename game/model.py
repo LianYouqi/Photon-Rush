@@ -124,6 +124,8 @@ class Game:
         self.players = [Player(i, *C.PLAYERS[i][:3], C.PLAYERS[i][3]) for i in range(n_players)]
         # With a single shooter there is nobody to hit, so targets appear instead.
         self.target_mode = n_players == 1
+        if self.target_mode:
+            self.players[0].edge = C.SOLO_EDGE
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0

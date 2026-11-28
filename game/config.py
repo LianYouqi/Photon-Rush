@@ -18,6 +18,12 @@ HIT_RADIUS = 26
 AIM_LIMIT = 75                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
+# Which edge the shooter sits on in single-player mode: "top", "bottom", "left" or "right".
+# (In 2-4 player mode each player uses the edge listed in PLAYERS below.)
+# Note: with "left" or "right" the track runs up/down, so the slide keys
+# (A/D for P1) move the blaster up/down on screen.
+SOLO_EDGE = "bottom"
+
 # Targets (single-player mode: the only things to shoot at)
 TARGET_COUNT = 4               # on screen at once
 TARGET_RADIUS = 24
