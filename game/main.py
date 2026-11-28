@@ -1,0 +1,55 @@
+"""Entry point: python -m game [--players N] [--time SECONDS]"""
+
+import argparse
+
+import pygame
+
+from input.controller import KEYMAPS, KeyboardController
+
+from . import config as C
+from .model import Game
+from .render import Renderer
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
+    parser.add_argument("--players", type=int, default=1, choices=range(1, 5),
+                        help="1 = solo target practice (default); 2-4 = head-to-head")
+    parser.add_argument("--time", type=float, default=C.ROUND_SECONDS, help="round length in seconds")
+    args = parser.parse_args(argv)
+
+    pygame.init()
+    screen = pygame.display.set_mode((C.WINDOW_W, C.WINDOW_H), pygame.SCALED | pygame.RESIZABLE, vsync=1)
+    pygame.display.set_caption("Tabletop Laser Arena")
+    clock = pygame.time.Clock()
+
+    game = Game(args.players, args.time)
+    controllers = [KeyboardController(KEYMAPS[i], C.AIM_LIMIT) for i in range(args.players)]
+    renderer = Renderer(screen)
+
+    running = True
+    while running:
+        dt = min(0.05, clock.tick(120) / 1000)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+                elif event.key == pygame.K_F11:
+                    pygame.display.toggle_fullscreen()
+                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and game.phase != "playing":
+                    game.start()
+
+        game.update(dt, [c.poll(dt) for c in controllers])
+        game.events.clear()  # audio/effects will consume these later
+        renderer.draw(game, dt)
+        pygame.display.flip()
+
+    for c in controllers:
+        c.close()
+    pygame.quit()
+
+
+if __name__ == "__main__":
+    main()

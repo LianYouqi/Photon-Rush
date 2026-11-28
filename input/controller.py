@@ -1,0 +1,71 @@
+"""Controller interface.
+
+A controller turns one physical (or simulated) blaster into a ControllerState.
+The game only ever sees ControllerState, so a hub-backed controller can later
+replace KeyboardController without touching the game code.
+"""
+
+from dataclasses import dataclass
+
+import pygame
+
+
+@dataclass
+class ControllerState:
+    slide: float = 0.5   # 0..1 position along the track
+    aim: float = 0.0     # degrees from straight-inward; positive = clockwise
+    fire: bool = False   # True while the trigger is held
+
+
+class Controller:
+    def poll(self, dt: float) -> ControllerState:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        pass
+
+
+@dataclass(frozen=True)
+class KeyMap:
+    slide_neg: int  # slide toward the start of the track (left / up on screen)
+    slide_pos: int  # slide toward the end of the track (right / down on screen)
+    aim_ccw: int
+    aim_cw: int
+    fire: int
+    label: str      # shown on the ready screen
+
+
+# One keymap per player, in player order (P1 top, P2 right, P3 bottom, P4 left).
+KEYMAPS = [
+    KeyMap(pygame.K_a, pygame.K_d, pygame.K_q, pygame.K_e, pygame.K_s,
+           "A / D slide    Q / E aim    S fire"),
+    KeyMap(pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_RSHIFT,
+           "Up / Down slide    Left / Right aim    Right Shift fire"),
+    KeyMap(pygame.K_j, pygame.K_l, pygame.K_u, pygame.K_o, pygame.K_k,
+           "J / L slide    U / O aim    K fire"),
+    KeyMap(pygame.K_t, pygame.K_g, pygame.K_r, pygame.K_y, pygame.K_f,
+           "T / G slide    R / Y aim    F fire"),
+]
+
+
+class KeyboardController(Controller):
+    """Keyboard stand-in for a blaster. Keys move the slide/aim at a fixed
+    speed; a real blaster will report absolute positions instead."""
+
+    SLIDE_SPEED = 0.55   # fraction of the track per second
+    AIM_SPEED = 110.0    # degrees per second
+
+    def __init__(self, keymap: KeyMap, aim_limit: float = 75.0):
+        self.keymap = keymap
+        self.aim_limit = aim_limit
+        self.state = ControllerState()
+
+    def poll(self, dt: float) -> ControllerState:
+        keys = pygame.key.get_pressed()
+        km, s = self.keymap, self.state
+        s.slide += (keys[km.slide_pos] - keys[km.slide_neg]) * self.SLIDE_SPEED * dt
+        s.slide = min(1.0, max(0.0, s.slide))
+        s.aim += (keys[km.aim_cw] - keys[km.aim_ccw]) * self.AIM_SPEED * dt
+        s.aim = min(self.aim_limit, max(-self.aim_limit, s.aim))
+        s.fire = bool(keys[km.fire])
+        return s

@@ -1,0 +1,261 @@
+"""Drawing for the arena, HUD and overlays."""
+
+import math
+
+import pygame
+
+from input.controller import KEYMAPS
+
+from . import config as C
+from .model import Game, Player
+
+BG = (13, 17, 28)
+PANEL = (22, 28, 44)
+GRID = (28, 36, 56)
+BORDER = (70, 82, 110)
+TEXT = (230, 235, 245)
+DIM = (130, 140, 165)
+RED = (255, 90, 90)
+TARGET_RED = (235, 64, 52)
+
+# Unit-sized outlines, pointing along +x so they can be rotated to face inward.
+SHAPES = {
+    "square": [(-1, -1), (1, -1), (1, 1), (-1, 1)],
+    "triangle": [(1.2, 0), (-0.8, -1.0), (-0.8, 1.0)],
+    "diamond": [(1.25, 0), (0, 1.25), (-1.25, 0), (0, -1.25)],
+}
+
+
+def lerp(a, b, t):
+    return tuple(int(x + (y - x) * t) for x, y in zip(a, b))
+
+
+def lighten(c, t=0.45):
+    return lerp(c, (255, 255, 255), t)
+
+
+def draw_shape(surf, shape, color, center, r, facing=0.0, outline=True, width=0):
+    cx, cy = center
+    if shape == "circle":
+        pygame.draw.circle(surf, color, center, r, width)
+        if outline and width == 0:
+            pygame.draw.circle(surf, lighten(color), center, r, 3)
+        return
+    a = math.radians(facing)
+    ca, sa = math.cos(a), math.sin(a)
+    pts = [(cx + (x * ca - y * sa) * r, cy + (x * sa + y * ca) * r) for x, y in SHAPES[shape]]
+    pygame.draw.polygon(surf, color, pts, width)
+    if outline and width == 0:
+        pygame.draw.polygon(surf, lighten(color), pts, 3)
+
+
+class Renderer:
+    OVERLAY_PAD = 40
+
+    def __init__(self, screen):
+        self.screen = screen
+        self.fonts = {}
+        # Covers the arena plus the blasters that stick out past its edges.
+        self.overlay = pygame.Surface((C.ARENA + 2 * self.OVERLAY_PAD, C.ARENA + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
+        self.t = 0.0
+
+    # ---- helpers -------------------------------------------------------
+    def font(self, size):
+        if size not in self.fonts:
+            self.fonts[size] = pygame.font.SysFont("segoeui,arial,helvetica", size, bold=True)
+        return self.fonts[size]
+
+    def text(self, s, size, color=TEXT, surf=None, **anchor):
+        img = self.font(size).render(s, True, color)
+        rect = img.get_rect(**anchor)
+        (surf or self.screen).blit(img, rect)
+        return rect
+
+    def to_screen(self, x, y):
+        return (int(C.ARENA_X + x), int(C.ARENA_Y + y))
+
+    # ---- frame ---------------------------------------------------------
+    def draw(self, game: Game, dt=0.0):
+        self.t += dt
+        self.screen.fill(BG)
+        self.draw_arena(game)
+        if game.phase == "ready":
+            self.draw_ready(game)
+        elif game.phase == "over":
+            self.draw_over(game)
+        # HUD last so the overlay's padding never dims it
+        self.draw_header(game)
+        self.draw_scores(game)
+
+    def draw_header(self, game):
+        self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
+        self.text("F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
+        secs = int(math.ceil(game.time_left))
+        color = TEXT
+        if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:
+            color = RED
+        pill = pygame.Rect(0, 0, 190, 46)
+        pill.center = (C.WINDOW_W // 2, 35)
+        pygame.draw.rect(self.screen, PANEL, pill, border_radius=23)
+        self.text(f"{secs // 60}:{secs % 60:02d}", 34, color, center=pill.center)
+
+    def draw_arena(self, game):
+        ax, ay, a = C.ARENA_X, C.ARENA_Y, C.ARENA
+        arena = pygame.Rect(ax, ay, a, a)
+        pygame.draw.rect(self.screen, (16, 21, 34), arena)
+        for i in range(1, 19):
+            o = i * a // 19
+            pygame.draw.line(self.screen, GRID, (ax + o, ay), (ax + o, ay + a))
+            pygame.draw.line(self.screen, GRID, (ax, ay + o), (ax + a, ay + o))
+        pygame.draw.rect(self.screen, BORDER, arena, 3)
+
+        for p in game.players:
+            self.draw_rail(p)
+        for tg in game.targets:
+            self.draw_target(tg)
+        for pop in game.pops:
+            self.draw_pop(pop)
+        for b in game.beams:
+            self.draw_beam(b)
+        for p in game.players:
+            self.draw_blaster(p)
+
+    def draw_rail(self, p: Player):
+        (x0, y0), (x1, y1) = (self.to_screen(*self._edge_pt(p, s)) for s in (0.0, 1.0))
+        color = lerp(BG, p.color, 0.4)
+        pygame.draw.line(self.screen, color, (x0, y0), (x1, y1), 8)
+        for end in ((x0, y0), (x1, y1)):
+            pygame.draw.circle(self.screen, color, end, 7)
+
+    @staticmethod
+    def _edge_pt(p, slide):
+        from .model import edge_position
+        return edge_position(p.edge, slide)
+
+    def draw_target(self, tg):
+        remaining = tg.life - tg.age
+        if remaining < 1.0 and int(remaining * 8) % 2 == 0:
+            return  # blink out before vanishing
+        r = tg.radius * min(1.0, tg.age / 0.25)  # grow in when it appears
+        if r < 2:
+            return
+        c = self.to_screen(tg.x, tg.y)
+        for frac, color in ((1.0, TARGET_RED), (0.68, TEXT), (0.4, TARGET_RED), (0.14, TEXT)):
+            pygame.draw.circle(self.screen, color, c, max(1, int(r * frac)))
+
+    def draw_pop(self, pop):
+        prog = pop.age / C.POP_SECONDS
+        c = self.to_screen(pop.x, pop.y)
+        color = lerp(TARGET_RED, BG, prog)
+        pygame.draw.circle(self.screen, color, c, int(C.TARGET_RADIUS * (0.8 + 1.6 * prog)), 3)
+        for i in range(8):
+            a = i * math.pi / 4 + 0.4
+            r0, r1 = 14 + 36 * prog, 24 + 44 * prog
+            pygame.draw.line(self.screen, color,
+                             (c[0] + math.cos(a) * r0, c[1] + math.sin(a) * r0),
+                             (c[0] + math.cos(a) * r1, c[1] + math.sin(a) * r1), 3)
+
+    def draw_beam(self, b):
+        f = 1.0 - b.age / C.BEAM_SECONDS
+        p0, p1 = self.to_screen(b.x0, b.y0), self.to_screen(b.x1, b.y1)
+        pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * f), p0, p1, 14)
+        pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, p1, 6)
+        pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), f), p0, p1, 2)
+        if b.hit:
+            pygame.draw.circle(self.screen, lerp(BG, lighten(b.color), f), p1,
+                               int(14 + 22 * (1 - f)), 3)
+
+    def draw_blaster(self, p: Player):
+        pos = self.to_screen(*p.pos)
+        r = C.BODY_RADIUS
+        if not p.alive:
+            # Ghost outline with a ring that fills as the respawn approaches.
+            draw_shape(self.screen, p.shape, lerp(BG, p.color, 0.35), pos, r,
+                       facing=p.heading, width=2)
+            progress = 1.0 - p.respawn_left / C.RESPAWN_SECONDS
+            rect = pygame.Rect(0, 0, r * 2 + 14, r * 2 + 14)
+            rect.center = pos
+            pygame.draw.arc(self.screen, p.color, rect, math.pi / 2,
+                            math.pi / 2 + 2 * math.pi * progress, 4)
+            return
+
+        blink_off = p.protect_left > 0 and int(p.protect_left * 10) % 2 == 0
+        dx, dy = p.direction
+        barrel_color = lighten(p.color, 0.6)
+        start = (pos[0] + dx * r * 0.3, pos[1] + dy * r * 0.3)
+        end = (pos[0] + dx * (r + 18), pos[1] + dy * (r + 18))
+        if blink_off:
+            draw_shape(self.screen, p.shape, p.color, pos, r, facing=p.heading, width=2)
+        else:
+            pygame.draw.line(self.screen, barrel_color, start, end, 9)
+            draw_shape(self.screen, p.shape, p.color, pos, r, facing=p.heading)
+            self.text(p.name, 16, (10, 14, 24), center=pos)
+        if p.cooldown > C.FIRE_COOLDOWN - 0.07:
+            pygame.draw.circle(self.screen, (255, 255, 255), (int(end[0]), int(end[1])), 8)
+
+    def draw_scores(self, game):
+        n = len(game.players)
+        w, h, gap = 210, 56, 18
+        x = (C.WINDOW_W - (n * w + (n - 1) * gap)) // 2
+        y = C.ARENA_Y + C.ARENA + 18
+        lead = max(p.kills for p in game.players)
+        for p in game.players:
+            card = pygame.Rect(x, y, w, h)
+            pygame.draw.rect(self.screen, PANEL, card, border_radius=12)
+            if n > 1 and lead > 0 and p.kills == lead:
+                pygame.draw.rect(self.screen, p.color, card, 3, border_radius=12)
+            draw_shape(self.screen, p.shape, p.color, (card.x + 30, card.centery), 13)
+            self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery))
+            self.text(str(p.kills), 34, p.color, midright=(card.right - 18, card.centery))
+            x += w + gap
+
+    # ---- overlays ------------------------------------------------------
+    def _dim_arena(self):
+        self.overlay.fill((8, 11, 20, 215))
+        self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
+
+    def draw_ready(self, game):
+        self._dim_arena()
+        cx = C.ARENA_X + C.ARENA // 2
+        y = C.ARENA_Y + 150
+        self.text("LASER ARENA", 64, TEXT, center=(cx, y))
+        goal = ("Hit as many targets as you can before time runs out" if game.target_mode
+                else "Most eliminations before time runs out wins")
+        self.text(goal, 22, DIM, center=(cx, y + 50))
+        y += 120
+        for p in game.players:
+            draw_shape(self.screen, p.shape, p.color, (cx - 330, y), 12)
+            self.text(p.name, 22, p.color, midleft=(cx - 300, y))
+            self.text(KEYMAPS[p.idx].label, 20, TEXT, midleft=(cx - 240, y))
+            y += 44
+        if int(self.t * 1.5) % 2 == 0:
+            self.text("Press ENTER to start", 34, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 110))
+
+    def draw_over(self, game):
+        self._dim_arena()
+        cx = C.ARENA_X + C.ARENA // 2
+        y = C.ARENA_Y + 140
+        self.text("TIME!", 64, TEXT, center=(cx, y))
+        if game.target_mode:
+            p = game.players[0]
+            self.text(f"{p.kills} target{'' if p.kills == 1 else 's'} hit", 44, p.color, center=(cx, y + 70))
+            acc = round(100 * p.kills / p.shots) if p.shots else 0
+            self.text(f"{p.shots} shots   {acc}% accuracy", 28, TEXT, center=(cx, y + 140))
+            if int(self.t * 1.5) % 2 == 0:
+                self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))
+            return
+        winners = game.winners()
+        if len(winners) == 1:
+            self.text(f"{winners[0].name} wins", 40, winners[0].color, center=(cx, y + 65))
+        else:
+            self.text("It's a tie: " + ", ".join(p.name for p in winners), 36, TEXT, center=(cx, y + 65))
+        y += 150
+        for rank, p in enumerate(game.ranking(), 1):
+            self.text(f"{rank}.", 26, DIM, midright=(cx - 150, y))
+            draw_shape(self.screen, p.shape, p.color, (cx - 120, y), 13)
+            self.text(p.name, 26, TEXT, midleft=(cx - 90, y))
+            self.text(f"{p.kills} elim", 26, p.color, midleft=(cx + 10, y))
+            self.text(f"{p.deaths} death{'' if p.deaths == 1 else 's'}", 20, DIM, midleft=(cx + 120, y + 2))
+            y += 50
+        if int(self.t * 1.5) % 2 == 0:
+            self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))

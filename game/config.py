@@ -1,0 +1,36 @@
+"""Tunable constants. Distances are in logical pixels."""
+
+# Window (the display is scaled to fit the real screen)
+WINDOW_W, WINDOW_H = 1000, 920
+ARENA = 760                    # arena is a square, ARENA x ARENA
+ARENA_X, ARENA_Y = 120, 70     # top-left of the arena in the window
+
+# Rules
+ROUND_SECONDS = 90
+RESPAWN_SECONDS = 1.5
+SPAWN_PROTECT = 1.0            # invulnerable (and visibly blinking) after respawn
+FIRE_COOLDOWN = 0.35
+BEAM_SECONDS = 0.15            # how long a laser stays on screen
+
+# Blasters
+BODY_RADIUS = 22
+HIT_RADIUS = 26
+AIM_LIMIT = 75                 # degrees either side of straight-inward
+EDGE_MARGIN = 40               # keeps blasters off the arena corners
+
+# Targets (single-player mode: the only things to shoot at)
+TARGET_COUNT = 4               # on screen at once
+TARGET_RADIUS = 24
+TARGET_MARGIN = 80             # targets stay this far inside the arena edges
+TARGET_SPEED = (30, 80)        # px/s, min and max
+TARGET_LIFE = (5.0, 8.0)       # seconds before an unhit target vanishes
+TARGET_SPAWN_DELAY = 0.35      # pause before a replacement appears
+POP_SECONDS = 0.35             # length of the hit burst effect
+
+# Player look and placement: (name, color, shape, edge of the arena)
+PLAYERS = [
+    ("P1", (66, 133, 244), "circle", "top"),
+    ("P2", (255, 152, 0), "square", "right"),
+    ("P3", (52, 199, 89), "triangle", "bottom"),
+    ("P4", (171, 71, 188), "diamond", "left"),
+]
