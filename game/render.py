@@ -115,6 +115,10 @@ class Renderer:
             self.draw_target(tg)
         for pop in game.pops:
             self.draw_pop(pop)
+        if C.AIM_GUIDE and game.phase == "playing":
+            for p in game.players:
+                if p.alive:
+                    self.draw_aim_guide(game, p)
         for b in game.beams:
             self.draw_beam(b)
         for p in game.players:
@@ -131,6 +135,28 @@ class Renderer:
     def _edge_pt(p, slide):
         from .model import edge_position
         return edge_position(p.edge, slide)
+
+    def draw_aim_guide(self, game, p: Player):
+        """Dashed trajectory line from the muzzle to where the laser would stop."""
+        x0, y0, x1, y1, will_hit = game.aim_line(p)
+        length = math.hypot(x1 - x0, y1 - y0)
+        muzzle = C.BODY_RADIUS + 18            # start at the barrel tip, not inside the body
+        if length <= muzzle:
+            return
+        ux, uy = (x1 - x0) / length, (y1 - y0) / length
+        period = C.AIM_DASH + C.AIM_GAP
+        color = lerp(BG, p.color, 0.7)
+        s = muzzle - period + (self.t * C.AIM_GUIDE_SPEED) % period   # marching dashes
+        while s < length:
+            a, b = max(s, muzzle), min(s + C.AIM_DASH, length)
+            if b > a:
+                pygame.draw.line(self.screen, color,
+                                 self.to_screen(x0 + ux * a, y0 + uy * a),
+                                 self.to_screen(x0 + ux * b, y0 + uy * b), 3)
+            s += period
+        # Small ring where the beam would end; white when it would score a hit.
+        pygame.draw.circle(self.screen, TEXT if will_hit else color,
+                           self.to_screen(x1, y1), 8 if will_hit else 5, 2)
 
     def draw_target(self, tg):
         remaining = tg.life - tg.age

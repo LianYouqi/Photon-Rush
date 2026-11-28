@@ -153,6 +153,34 @@ class Game:
         top = max(p.kills for p in self.players)
         return [p for p in self.players if p.kills == top]
 
+    def _trace(self, p, hittable_players):
+        """Follow p's laser from its blaster to the first thing it hits (or the arena wall).
+
+        Used for real shots and for the aim guide, so the preview always matches
+        what a shot would do. Returns (victim, (x0, y0, x1, y1)); victim is a
+        Player, a Target, or None if the beam only reaches the wall.
+        """
+        ox, oy = p.pos
+        dx, dy = p.direction
+        victim, t_hit = None, _ray_exit_t(ox, oy, dx, dy)
+        for q in hittable_players:
+            if q is p:
+                continue
+            cx, cy = q.pos
+            t = _ray_circle_t(ox, oy, dx, dy, cx, cy, C.HIT_RADIUS)
+            if t is not None and t < t_hit:
+                victim, t_hit = q, t
+        for tg in self.targets:
+            t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius)
+            if t is not None and t < t_hit:
+                victim, t_hit = tg, t
+        return victim, (ox, oy, ox + dx * t_hit, oy + dy * t_hit)
+
+    def aim_line(self, p):
+        """Where p's laser would end if it fired right now: (x0, y0, x1, y1, will_hit)."""
+        victim, line = self._trace(p, [q for q in self.players if q.vulnerable])
+        return (*line, victim is not None)
+
     def _spawn_target(self):
         lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
         for _ in range(30):  # keep new targets from overlapping existing ones
@@ -227,22 +255,8 @@ class Game:
                 continue
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
-            ox, oy = p.pos
-            dx, dy = p.direction
-            t_end = _ray_exit_t(ox, oy, dx, dy)
-            victim, t_hit = None, t_end   # victim is a Player or a Target
-            for q in targets:
-                if q is p:
-                    continue
-                cx, cy = q.pos
-                t = _ray_circle_t(ox, oy, dx, dy, cx, cy, C.HIT_RADIUS)
-                if t is not None and t < t_hit:
-                    victim, t_hit = q, t
-            for tg in self.targets:
-                t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius)
-                if t is not None and t < t_hit:
-                    victim, t_hit = tg, t
-            self.beams.append(Beam(p.idx, p.color, ox, oy, ox + dx * t_hit, oy + dy * t_hit, victim is not None))
+            victim, (x0, y0, x1, y1) = self._trace(p, targets)   # victim is a Player, a Target or None
+            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, victim is not None))
             self.events.append(("shot", p.idx))
             if victim:
                 hits.append((p, victim))

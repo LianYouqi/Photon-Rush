@@ -18,6 +18,12 @@ HIT_RADIUS = 26
 AIM_LIMIT = 75                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
+# Aim guide: dashed line showing where the laser will go
+AIM_GUIDE = True               # set False to hide it
+AIM_DASH = 14                  # length of each dash
+AIM_GAP = 10                   # space between dashes
+AIM_GUIDE_SPEED = 70           # px/s the dashes march toward the target; 0 = still
+
 # Which edge the shooter sits on in single-player mode: "top", "bottom", "left" or "right".
 # (In 2-4 player mode each player uses the edge listed in PLAYERS below.)
 # Note: with "left" or "right" the track runs up/down, so the slide keys
