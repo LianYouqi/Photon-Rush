@@ -5,6 +5,7 @@ import argparse
 import pygame
 
 from input.controller import KEYMAPS, KeyboardController
+from input.hub_controller import HubController, load_calibration
 
 from . import config as C
 from .audio import AudioManager
@@ -13,11 +14,31 @@ from .model import Game
 from .render import Renderer
 
 
+def build_controllers(n_players, source):
+    """One controller per player: keyboard, or a physical blaster per entry in config.HUB_NAMES."""
+    controllers = []
+    for i in range(n_players):
+        if source == "hub" and i < len(C.HUB_NAMES):
+            name = C.HUB_NAMES[i]
+            calibration, found = load_calibration(name)
+            if not found:
+                print(f"No calibration saved for hub '{name}', using defaults. "
+                      f"Run: python tools/calibrate_blaster.py --name \"{name}\"")
+            controllers.append(HubController(name, calibration))
+        else:
+            if source == "hub":
+                print(f"No hub configured for P{i + 1} (see HUB_NAMES in game/config.py); using the keyboard.")
+            controllers.append(KeyboardController(KEYMAPS[i], C.AIM_LIMIT))
+    return controllers
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
     parser.add_argument("--players", type=int, default=1, choices=range(1, 5),
                         help="1 = solo target practice (default); 2-4 = head-to-head")
     parser.add_argument("--time", type=float, default=C.ROUND_SECONDS, help="round length in seconds")
+    parser.add_argument("--input", choices=["keyboard", "hub"], default="keyboard",
+                        help="keyboard (default) or physical blasters over Bluetooth")
     args = parser.parse_args(argv)
 
     pygame.init()
@@ -26,7 +47,7 @@ def main(argv=None):
     clock = pygame.time.Clock()
 
     game = Game(args.players, args.time)
-    controllers = [KeyboardController(KEYMAPS[i], C.AIM_LIMIT) for i in range(args.players)]
+    controllers = build_controllers(args.players, args.input)
     renderer = Renderer(screen)
     audio = AudioManager()
     effects = Effects()

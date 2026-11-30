@@ -68,25 +68,53 @@ Each frame, `game/main.py` asks every controller for a `ControllerState`
 events (shot, kill, target, respawn, round start/end) that `audio.py` and
 `effects.py` react to, so the rules contain no sound or drawing code.
 
-## Replacing the keyboard with the blasters
+## How the blasters plug in
 
-The game only ever sees `ControllerState`, so physical blasters plug in as
-another controller without touching `model.py`, `render.py`, `audio.py` or
-`effects.py`. The work is:
+The game only ever sees `ControllerState`, so physical blasters are just another
+controller; `model.py`, `render.py`, `audio.py` and `effects.py` are untouched.
 
-1. A `HubController` in `input/` that reads one hub's latest values in a
-   background thread (so the game loop never waits on Bluetooth/USB).
-2. Mapping hub readings to game values: slide motor angle -> `slide` (0-1),
-   turn motor angle -> `aim` (degrees, 0 = straight inward, positive =
-   clockwise), force sensor above a threshold -> `fire`.
-3. A one-time calibration (track ends, straight-ahead) stored in the config.
-4. A way to pick the input in `main.py` (for example `--input keyboard|hub`),
-   matching each hub to a player by channel or name.
-5. The hub program: `hub/latency_hub.py` is the starting point.
+- `input/hub_controller.py`: `HubLink` keeps one hub connected in a background
+  thread (so the game loop never waits on Bluetooth) and remembers its latest
+  reading; `HubController` converts it with a `Calibration`: slide motor angle ->
+  `slide` (0-1), turn motor angle -> `aim` (degrees, positive = clockwise), force
+  above a threshold -> `fire`.
+- `hub/blaster_hub.py`: the program on the hub, which prints
+  `slide turn force` lines.
+- `tools/calibrate_blaster.py`: calibration and a live monitor.
+- `game/main.py`: `--input keyboard|hub` picks the controllers.
 
 Differences from the keyboard: blasters report absolute positions (the keyboard
-moves at a fixed speed), the force sensor needs a threshold and debouncing, and
-a dropped hub should hold its last position or show a warning.
+moves at a fixed speed), and the force sensor needs a threshold.
+
+## Connecting a physical blaster
+
+Written and tested against a simulated hub only; **not yet tried on real hardware**.
+
+1. **Pybricks firmware on the hub.** Open [code.pybricks.com](https://code.pybricks.com)
+   in Chrome or Edge, connect the hub by USB and follow "Install Pybricks firmware".
+   (This replaces the stock LEGO firmware; the LEGO app can restore it.)
+2. **Wiring:** slide motor on port **A**, turn motor on **B**, force sensor on **C**
+   (change them at the top of `hub/blaster_hub.py`).
+3. **Hub name:** a new hub is called "Pybricks Hub". With several hubs, give each its
+   own name in Pybricks Code, and list them in player order in `HUB_NAMES`
+   (`game/config.py`).
+4. **Close Pybricks Code** (or disconnect it). A hub can only talk to one app at once.
+5. **Home pose:** the hub zeroes its angles when the program starts, so start with the
+   blaster at the HOME end of its track (screen-left for a top/bottom edge, screen-top
+   for left/right) and aimed straight ahead.
+6. **Check the link:** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py --monitor`
+   shows raw readings, the mapped game values and the readings per second.
+7. **Calibrate (once per blaster):** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py`
+   walks through slide end, turn direction and fire threshold, and saves
+   `calibration.json` (not committed; it belongs to your hardware).
+8. **Play:** `.\.venv\Scripts\python.exe -m game --input hub`
+
+The game downloads and starts `hub/blaster_hub.py` itself and stops it when you quit.
+If a hub drops out the game holds its last position, stops it firing, and keeps trying
+to reconnect. Players without a hub in `HUB_NAMES` fall back to the keyboard.
+
+Not yet known: the real update rate and delay over Bluetooth. Read "readings/s" in the
+monitor first; if it is well under ~50, aiming will feel laggy and USB is worth trying.
 
 ## Stack
 
@@ -110,7 +138,9 @@ Written but never run on hardware:
 Not done:
 - Latency test results (skipped for now); the riskiest assumption in the
   proposal, four hubs at once with low delay, is still untested
-- Hub-backed controller and calibration
+- Testing the hub controller on real hardware (it is built, with calibration and a
+  monitor, but only checked against a simulated hub)
+- A warning on screen when a hub is disconnected (only printed to the console)
 - Physical blasters and tracks; players 2-4 in hardware
 - Sound and music files
 - Feedback on the blasters themselves (hub lights/beeps need a two-way link)

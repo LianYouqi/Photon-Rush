@@ -51,6 +51,11 @@ TARGET_LIFE = (5.0, 8.0)       # seconds before an unhit target vanishes
 TARGET_SPAWN_DELAY = 0.35      # pause before a replacement appears
 POP_SECONDS = 0.35             # length of the hit burst effect
 
+# Physical blasters (used with: python -m game --input hub)
+# Bluetooth name of each player's hub, in player order. A new Pybricks hub is called
+# "Pybricks Hub"; give each hub its own name in Pybricks Code before using several.
+HUB_NAMES = ["Pybricks Hub"]
+
 # Player look and placement: (name, color, shape, edge of the arena)
 PLAYERS = [
     ("P1", (66, 133, 244), "circle", "top"),

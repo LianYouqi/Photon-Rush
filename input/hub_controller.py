@@ -1,0 +1,228 @@
+"""Controller for a physical blaster: a SPIKE Prime hub running hub/blaster_hub.py,
+connected over Bluetooth with pybricksdev.
+
+HubLink runs the connection in a background thread so the game loop never waits
+on Bluetooth. HubController turns the latest hub reading into a ControllerState
+using a Calibration, exactly like KeyboardController does for keys.
+"""
+
+import asyncio
+import json
+import threading
+import time
+from collections import deque
+from dataclasses import asdict, dataclass, fields
+from pathlib import Path
+
+from .controller import Controller, ControllerState
+
+ROOT = Path(__file__).resolve().parent.parent
+HUB_PROGRAM = ROOT / "hub" / "blaster_hub.py"
+CALIBRATION_FILE = ROOT / "calibration.json"
+STALE_SECONDS = 1.0   # no reading for this long -> stop firing, hold position
+
+
+# ---- calibration --------------------------------------------------------
+
+@dataclass
+class Calibration:
+    """Maps raw hub readings to game values. Raw angles are relative to the
+    pose the blaster was in when the hub program started (home, aimed straight)."""
+    slide_zero: float = 0.0
+    slide_end: float = 360.0     # slide motor angle at the far end of the track
+    aim_zero: float = 0.0
+    aim_sign: int = 1            # +1 or -1 so that turning clockwise gives positive aim
+    aim_scale: float = 1.0       # game degrees per motor degree (change if the turn is geared)
+    fire_threshold: int = 20     # force in tenths of a newton that counts as a press
+
+    def to_state(self, slide_raw, turn_raw, force_raw) -> ControllerState:
+        span = self.slide_end - self.slide_zero
+        slide = 0.5 if span == 0 else (slide_raw - self.slide_zero) / span
+        aim = (turn_raw - self.aim_zero) * self.aim_sign * self.aim_scale
+        return ControllerState(min(1.0, max(0.0, slide)), aim, force_raw >= self.fire_threshold)
+
+
+def load_calibration(hub_name, path=CALIBRATION_FILE):
+    """Returns (Calibration, found). Missing file/entry gives defaults and found=False."""
+    try:
+        entry = json.loads(Path(path).read_text()).get(hub_name)
+    except (OSError, ValueError):
+        entry = None
+    if not isinstance(entry, dict):
+        return Calibration(), False
+    names = {f.name for f in fields(Calibration)}
+    return Calibration(**{k: v for k, v in entry.items() if k in names}), True
+
+
+def save_calibration(hub_name, calibration, path=CALIBRATION_FILE):
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        data = {}
+    data[hub_name] = asdict(calibration)
+    path.write_text(json.dumps(data, indent=2))
+
+
+# ---- reading the hub's output ------------------------------------------
+
+def parse_reading(line):
+    """'12 -5 30' -> (12, -5, 30). Anything else (noise, partial line) -> None."""
+    parts = line.split()
+    if len(parts) != 3:
+        return None
+    try:
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        return None
+
+
+class ReadingParser:
+    """Turns arbitrary chunks of hub stdout into complete readings."""
+
+    def __init__(self):
+        self._buf = bytearray()
+
+    def feed(self, chunk):
+        self._buf.extend(chunk)
+        readings = []
+        while (i := self._buf.find(b"\n")) >= 0:
+            line = bytes(self._buf[:i])
+            del self._buf[: i + 1]
+            reading = parse_reading(line)
+            if reading:
+                readings.append(reading)
+        if len(self._buf) > 256:   # junk with no newline; don't grow forever
+            self._buf.clear()
+        return readings
+
+
+# ---- connection ----------------------------------------------------------
+
+async def connect_pybricks(name):
+    from pybricksdev.ble import find_device
+    from pybricksdev.connections.pybricks import PybricksHubBLE
+
+    device = await find_device(name, timeout=15)
+    hub = PybricksHubBLE(device)
+    await hub.connect()
+    return hub
+
+
+def pybricks_is_connected(hub):
+    from pybricksdev.connections import ConnectionState
+
+    return hub.connection_state_observable.value == ConnectionState.CONNECTED
+
+
+class HubLink:
+    """Keeps one hub connected, running blaster_hub.py, and remembers its latest reading.
+
+    `connect` and `is_connected` can be replaced (used by tests, and later for USB).
+    """
+
+    def __init__(self, name, connect=connect_pybricks, is_connected=pybricks_is_connected,
+                 program=HUB_PROGRAM, retry_delay=2.0, start=True):
+        self.name = name
+        self.program = program
+        self.latest = None            # (slide, turn, force, perf_counter) of newest reading
+        self.connected = False
+        self.status = "starting"
+        self._connect = connect
+        self._is_connected = is_connected
+        self._retry_delay = retry_delay
+        self._arrivals = deque(maxlen=300)
+        self._stop = threading.Event()
+        self._loop = None
+        self._task = None
+        self._thread = threading.Thread(target=self._run, name=f"hub-{name}", daemon=True)
+        if start:
+            self._thread.start()
+
+    def rate_hz(self):
+        """Readings received per second over the last second."""
+        now = time.perf_counter()
+        return float(sum(1 for t in list(self._arrivals) if now - t <= 1.0))
+
+    def close(self):
+        self._stop.set()
+        if self._loop and self._task and self._loop.is_running():
+            self._loop.call_soon_threadsafe(self._task.cancel)
+        self._thread.join(timeout=5)
+
+    # ---- background thread ----
+    def _run(self):
+        self._loop = asyncio.new_event_loop()
+        self._task = self._loop.create_task(self._main())
+        try:
+            self._loop.run_until_complete(self._task)
+        except asyncio.CancelledError:
+            pass
+        finally:
+            self._loop.close()
+
+    async def _main(self):
+        while not self._stop.is_set():
+            try:
+                await self._session()
+            except Exception as exc:
+                self.status = f"error: {exc!r}"
+            self.connected = False
+            if self._stop.is_set():
+                break
+            print(f"[{self.name}] {self.status}; retrying in {self._retry_delay:g}s")
+            await asyncio.sleep(self._retry_delay)
+
+    async def _session(self):
+        self.status = f"looking for hub '{self.name}'"
+        hub = await self._connect(self.name)
+        parser = ReadingParser()
+
+        def on_stdout(chunk):
+            for slide, turn, force in parser.feed(chunk):
+                now = time.perf_counter()
+                self.latest = (slide, turn, force, now)
+                self._arrivals.append(now)
+
+        subscription = hub.stdout_observable.subscribe(on_stdout)
+        try:
+            self.status = "starting program on hub"
+            await hub.run(str(self.program), wait=False, print_output=False, line_handler=False)
+            self.connected = True
+            self.status = "connected"
+            print(f"[{self.name}] connected")
+            while not self._stop.is_set() and self._is_connected(hub):
+                await asyncio.sleep(0.2)
+            self.status = "disconnected"
+        finally:
+            self.connected = False
+            subscription.dispose()
+            for cleanup in (hub.stop_user_program, hub.disconnect):
+                try:
+                    await cleanup()
+                except Exception:
+                    pass
+
+
+class HubController(Controller):
+    def __init__(self, name, calibration=None, link=None):
+        self.name = name
+        self.calibration = calibration or Calibration()
+        self.link = link or HubLink(name)
+
+    @property
+    def connected(self):
+        return self.link.connected
+
+    def poll(self, dt: float) -> ControllerState:
+        latest = self.link.latest
+        if latest is None:
+            return ControllerState()            # no data yet: centered, not firing
+        slide, turn, force, t = latest
+        state = self.calibration.to_state(slide, turn, force)
+        if time.perf_counter() - t > STALE_SECONDS:
+            state.fire = False                  # hub went quiet: hold position, never fire
+        return state
+
+    def close(self):
+        self.link.close()
