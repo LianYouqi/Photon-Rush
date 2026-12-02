@@ -30,6 +30,11 @@ LASER_SIZE_KEYS = True         # testing: 1 / 2 shrink / grow P1's laser, 9 / 0 
 # Per player, like the width.
 LASER_PIERCE = [True, True]    # P1, P2
 
+# Laser color per player: None = the player's own color (blue for P1, orange for P2),
+# or an (R, G, B) tuple with each value 0-255, e.g. (0, 255, 120) for green.
+# Only the beam and its aim guide change; the blaster and score card keep the player's color.
+LASER_COLORS = [(255,255,255), (255,255,255)]    # P1, P2
+
 # Blasters
 BODY_RADIUS = 22
 AIM_LIMIT = 75                 # degrees either side of straight-inward

@@ -45,6 +45,7 @@ class Player:
     shots: int = 0
     laser_width: float = 6.0   # px; this player's own beam width and hitbox (see Game.set_laser_width)
     pierce: bool = True        # piercing laser: goes to the wall and pops every target it touches
+    laser_color: tuple | None = None   # (R, G, B) for the beam, or None for the player's own color
     hit_shots: int = 0         # shots that touched at least one target
 
     @property
@@ -59,6 +60,11 @@ class Player:
     def direction(self):
         h = math.radians(self.heading)
         return (math.cos(h), math.sin(h))
+
+    @property
+    def beam_color(self):
+        """The color this player's laser is drawn in."""
+        return self.laser_color if self.laser_color is not None else self.color
 
     @property
     def accuracy(self):
@@ -136,6 +142,7 @@ class Game:
         for p in self.players:
             self.set_laser_width(p.idx, C.LASER_WIDTHS[min(p.idx, len(C.LASER_WIDTHS) - 1)])
             self.set_pierce(p.idx, C.LASER_PIERCE[min(p.idx, len(C.LASER_PIERCE) - 1)])
+            self.set_laser_color(p.idx, C.LASER_COLORS[min(p.idx, len(C.LASER_COLORS) - 1)])
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
@@ -179,6 +186,16 @@ class Game:
     def change_laser_width(self, idx, steps):
         """Grow (steps > 0) or shrink (steps < 0) one player's laser by LASER_WIDTH_STEP per step."""
         return self.set_laser_width(idx, self.players[idx].laser_width + steps * C.LASER_WIDTH_STEP)
+
+    def set_laser_color(self, idx, color):
+        """Set ONE player's laser color: an (R, G, B) tuple with values 0-255, or None for
+        the player's own color. Other players keep their own. Returns the color set."""
+        if color is not None:
+            if len(color) != 3 or not all(isinstance(c, int) and 0 <= c <= 255 for c in color):
+                raise ValueError(f"laser color must be (R, G, B) with whole numbers 0-255, got {color!r}")
+            color = tuple(color)
+        self.players[idx].laser_color = color
+        return color
 
     def set_pierce(self, idx, on):
         """Turn piercing on or off for ONE player's laser; other players keep their own."""
@@ -288,7 +305,7 @@ class Game:
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
             hits, (x0, y0, x1, y1) = self._trace(p)
-            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, bool(hits), p.laser_width, p.pierce))
+            self.beams.append(Beam(p.idx, p.beam_color, x0, y0, x1, y1, bool(hits), p.laser_width, p.pierce))
             self.events.append(("shot", p.idx))
             if hits:
                 p.hit_shots += 1

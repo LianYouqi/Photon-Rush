@@ -159,7 +159,7 @@ class Renderer:
             return
         ux, uy = (x1 - x0) / length, (y1 - y0) / length
         period = C.AIM_DASH + C.AIM_GAP
-        color = lerp(BG, p.color, 0.7)
+        color = lerp(BG, p.beam_color, 0.7)
         s = muzzle - period + (self.t * C.AIM_GUIDE_SPEED) % period   # marching dashes
         while s < length:
             a, b = max(s, muzzle), min(s + C.AIM_DASH, length)
