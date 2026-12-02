@@ -113,44 +113,57 @@ The game downloads and starts `hub/blaster_hub.py` itself and stops it when you 
 If a hub drops out the game holds its last position, stops it firing, and keeps trying
 to reconnect. Players without a hub in `HUB_NAMES` fall back to the keyboard.
 
-Not yet known: the real update rate and delay over Bluetooth. Read "readings/s" in the
-monitor first; if it is well under ~50, aiming will feel laggy and USB is worth trying.
+The connection itself has been verified with a real hub (it connects, the program
+downloads and starts, and readings stream in). Still unmeasured: the update rate and
+delay while the blaster is moving. Watch "readings/s" in the monitor while sliding and
+turning (an idle blaster only sends a 5/s heartbeat); if it stays well under ~50,
+aiming will feel laggy and USB is worth trying.
 
 ## Stack
 
 - Hubs: Pybricks firmware (MicroPython)
 - PC: Python 3.14 (venv), pygame-ce, bleak, pyserial, pybricksdev
-- Transport: undecided. Pybricks BLE broadcast advertises about every 100 ms
-  (~10 updates/s), which is likely too slow for aiming; USB serial or a
-  connected BLE link is the likely choice. The latency test would settle it.
+- Transport: a normal Bluetooth connection per hub (pybricksdev), which streams
+  readings and can later carry feedback back to the hub. The Pybricks BLE broadcast
+  option advertises only about every 100 ms (~10 updates/s), so it was not used.
+  USB remains a fallback if the connected link proves too slow.
 
-## Status
+## Milestones
 
 Done:
-- On-screen game with keyboard control: arena, hitscan lasers, solo target
-  practice, head-to-head mode, timer, scoreboard, aim guide
-- Visual effects; audio and music support (silent until asset files are added)
-- Asset folder layout and loader that tolerates missing files
+- [x] Game: arena, solo target practice, 2-4 player mode, timer and scoring (playable on the keyboard)
+- [x] Feedback: aim guide, visual effects, audio system (no sound files yet)
+- [x] Blaster input: Bluetooth connection, calibration tool and live monitor; a real hub streams readings
 
-Written but never run on hardware:
-- `hub/latency_hub.py` and `tools/latency_test.py` (BLE broadcast latency test)
+Next:
+- [ ] Calibrate and play with the physical blaster; measure delay while it moves
+- [ ] Finish the blaster and track; add sound files
 
-Not done:
-- Latency test results (skipped for now); the riskiest assumption in the
-  proposal, four hubs at once with low delay, is still untested
-- Testing the hub controller on real hardware (it is built, with calibration and a
-  monitor, but only checked against a simulated hub)
-- A warning on screen when a hub is disconnected (only printed to the console)
-- Physical blasters and tracks; players 2-4 in hardware
-- Sound and music files
-- Feedback on the blasters themselves (hub lights/beeps need a two-way link)
-- Automated tests in the repo (checks so far were run ad hoc)
+Later:
+- [ ] Build blasters 2-4 and integrate all four (test four Bluetooth connections at once)
+- [ ] Final polish
 
-## Plan
+## Future ideas
 
-1. Latency test (1 hub, then 4 hubs) - skipped for now
-2. Input layer: `Controller` interface and keyboard controller (done); hub controller (next, needs hardware)
-3. Game core: arena, movement, aim, hitscan, eliminations, respawn, timer (done)
-4. One-blaster prototype with targets (on screen done; physical blaster pending)
-5. Build blasters 2-4 and integrate
-6. Visual effects, audio, feedback (effects done; sound files and blaster feedback pending)
+Gameplay
+- Extra game modes (team play, survival, timed challenges)
+- In-game abilities that change the laser: wide beam, piercing, rapid fire, shield
+  (a proposal extension)
+- Power-ups that drop into the arena, and a combo or streak multiplier
+- Blast radius around the impact point (considered and set aside for now)
+- Difficulty levels for target mode, a 3-2-1 countdown and a high-score table
+
+Blaster and hardware
+- Two-way communication so the game can flash hub lights, beep or buzz a motor on a hit
+- USB connection if Bluetooth turns out to be too slow
+- On-screen warning and battery indicator when a hub disconnects or runs low
+- Home the blaster automatically on startup instead of requiring a home pose
+- One press, one shot (instead of repeat-fire while held) as a calibration option
+
+Display
+- Table or projector mode with each player's score and text facing their own edge
+- Title screen and logo, custom font
+
+Project
+- Automated tests in a `tests/` folder (the checks so far were run ad hoc)
+- A `run.py` launcher so the game starts from VS Code's play button
