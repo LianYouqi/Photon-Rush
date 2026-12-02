@@ -25,6 +25,11 @@ LASER_WIDTH_MAX = 100
 LASER_WIDTH_STEP = 4           # change per key press
 LASER_SIZE_KEYS = True         # testing: 1 / 2 shrink / grow P1's laser, 9 / 0 shrink / grow P2's
 
+# Piercing: a piercing laser goes through targets to the wall and pops EVERY target
+# its beam touches (wider beam = more targets). Off: it stops at the first target.
+# Per player, like the width.
+LASER_PIERCE = [True, True]    # P1, P2
+
 # Blasters
 BODY_RADIUS = 22
 AIM_LIMIT = 75                 # degrees either side of straight-inward

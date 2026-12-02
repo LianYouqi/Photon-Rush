@@ -44,6 +44,8 @@ class Player:
     score: int = 0     # targets hit
     shots: int = 0
     laser_width: float = 6.0   # px; this player's own beam width and hitbox (see Game.set_laser_width)
+    pierce: bool = True        # piercing laser: goes to the wall and pops every target it touches
+    hit_shots: int = 0         # shots that touched at least one target
 
     @property
     def pos(self):
@@ -60,8 +62,9 @@ class Player:
 
     @property
     def accuracy(self):
-        """Percent of shots that hit a target (0 if nothing fired yet)."""
-        return round(100 * self.score / self.shots) if self.shots else 0
+        """Percent of shots that touched at least one target (0 if nothing fired yet).
+        A piercing shot that pops several targets still counts as one hit shot."""
+        return round(100 * self.hit_shots / self.shots) if self.shots else 0
 
 
 @dataclass
@@ -74,6 +77,7 @@ class Beam:
     y1: float
     hit: bool
     width: float = 6.0      # the shooter's laser width when it fired
+    pierce: bool = False    # whether it went through targets to the wall
     age: float = 0.0
 
 
@@ -131,6 +135,7 @@ class Game:
             self.players[0].edge = C.SOLO_EDGE
         for p in self.players:
             self.set_laser_width(p.idx, C.LASER_WIDTHS[min(p.idx, len(C.LASER_WIDTHS) - 1)])
+            self.set_pierce(p.idx, C.LASER_PIERCE[min(p.idx, len(C.LASER_PIERCE) - 1)])
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
@@ -146,7 +151,7 @@ class Game:
 
     def start(self):
         for p in self.players:
-            p.score = p.shots = 0
+            p.score = p.shots = p.hit_shots = 0
             p.cooldown = 0.0
         self.beams.clear()
         self.targets.clear()
@@ -175,30 +180,46 @@ class Game:
         """Grow (steps > 0) or shrink (steps < 0) one player's laser by LASER_WIDTH_STEP per step."""
         return self.set_laser_width(idx, self.players[idx].laser_width + steps * C.LASER_WIDTH_STEP)
 
+    def set_pierce(self, idx, on):
+        """Turn piercing on or off for ONE player's laser; other players keep their own."""
+        self.players[idx].pierce = bool(on)
+
     def _trace(self, p):
-        """Follow p's laser from its blaster to the first target it hits (or the arena wall).
+        """Work out which targets p's laser would hit and where the beam ends.
 
         Used for real shots and for the aim guide, so the preview always matches
-        what a shot would do. Returns (target, (x0, y0, x1, y1)); target is None
-        if the beam only reaches the wall. Other players' blasters never block it.
+        what a shot would do. Returns (hits, (x0, y0, x1, y1)): `hits` lists the
+        targets popped, nearest first. Other players' blasters never block it.
 
-        The beam has p's width, so it touches a target when the target's center is
+        The beam has p's width: it touches a target when the target's center is
         within (target radius + half the beam width) of the beam's center line.
+        A piercing beam runs to the wall and hits EVERY target it touches; a
+        normal beam stops at the first one.
         """
         ox, oy = p.pos
         dx, dy = p.direction
         reach = p.laser_width / 2
-        hit, t_hit = None, _ray_exit_t(ox, oy, dx, dy)
+        t_wall = _ray_exit_t(ox, oy, dx, dy)
+        touched = []
         for tg in self.targets:
             t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius + reach)
-            if t is not None and t < t_hit:
-                hit, t_hit = tg, t
-        return hit, (ox, oy, ox + dx * t_hit, oy + dy * t_hit)
+            if t is not None and t < t_wall:
+                touched.append((t, tg))
+        touched.sort(key=lambda pair: pair[0])
+        if p.pierce or not touched:
+            hits, t_end = [tg for _, tg in touched], t_wall
+        else:
+            hits, t_end = [touched[0][1]], touched[0][0]
+        return hits, (ox, oy, ox + dx * t_end, oy + dy * t_end)
 
     def aim_line(self, p):
         """Where p's laser would end if it fired right now: (x0, y0, x1, y1, will_hit)."""
-        hit, line = self._trace(p)
-        return (*line, hit is not None)
+        hits, line = self._trace(p)
+        return (*line, bool(hits))
+
+    def aim_hits(self, p):
+        """The targets p's laser would pop if it fired right now."""
+        return self._trace(p)[0]
 
     def _spawn_target(self):
         lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
@@ -266,10 +287,12 @@ class Game:
                 continue
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
-            target, (x0, y0, x1, y1) = self._trace(p)
-            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, target is not None, p.laser_width))
+            hits, (x0, y0, x1, y1) = self._trace(p)
+            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, bool(hits), p.laser_width, p.pierce))
             self.events.append(("shot", p.idx))
-            if target:
+            if hits:
+                p.hit_shots += 1
+            for target in hits:
                 claims.setdefault(id(target), (target, []))[1].append(p)
 
         for target, shooters in claims.values():

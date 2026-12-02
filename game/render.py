@@ -168,9 +168,15 @@ class Renderer:
                                  self.to_screen(x0 + ux * a, y0 + uy * a),
                                  self.to_screen(x0 + ux * b, y0 + uy * b), 3)
             s += period
-        # Ring where the beam would end, as wide as this player's laser; white when it would hit.
-        ring = max(8 if will_hit else 5, round(p.laser_width / 2))
-        pygame.draw.circle(self.screen, TEXT if will_hit else color, self.to_screen(x1, y1), ring, 2)
+        if p.pierce:
+            # A piercing shot runs to the wall: ring every target it would pop instead.
+            for tg in game.aim_hits(p):
+                pygame.draw.circle(self.screen, TEXT, self.to_screen(tg.x, tg.y), int(tg.radius) + 5, 2)
+            pygame.draw.circle(self.screen, color, self.to_screen(x1, y1), max(5, round(p.laser_width / 2)), 2)
+        else:
+            # Ring where the beam would end, as wide as this player's laser; white when it would hit.
+            ring = max(8 if will_hit else 5, round(p.laser_width / 2))
+            pygame.draw.circle(self.screen, TEXT if will_hit else color, self.to_screen(x1, y1), ring, 2)
 
     def draw_target(self, tg):
         remaining = tg.life - tg.age
@@ -202,7 +208,7 @@ class Renderer:
         pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * f), p0, p1, w + 8)   # glow
         pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, p1, w)        # beam
         pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), f), p0, p1, max(2, w // 3))  # hot core
-        if b.hit:
+        if b.hit and not b.pierce:   # a piercing beam ends at the wall; its pops mark the hits
             pygame.draw.circle(self.screen, lerp(BG, lighten(b.color), f), p1,
                                int(w / 2 + 14 + 22 * (1 - f)), 3)
 
@@ -231,7 +237,8 @@ class Renderer:
                 pygame.draw.rect(self.screen, p.color, card, 3, border_radius=12)
             draw_shape(self.screen, p.shape, p.color, (card.x + 30, card.centery), 13)
             self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery - 9))
-            self.text(f"laser {p.laser_width:g}px", 15, DIM, midleft=(card.x + 56, card.centery + 13))
+            self.text(f"laser {p.laser_width:g}px{'  pierce' if p.pierce else ''}", 15, DIM,
+                      midleft=(card.x + 56, card.centery + 13))
             self.text(str(p.score), 34, p.color, midright=(card.right - 18, card.centery))
             x += w + gap
 
