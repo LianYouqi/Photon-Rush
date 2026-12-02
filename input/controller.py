@@ -35,16 +35,13 @@ class KeyMap:
     label: str      # shown on the ready screen
 
 
-# One keymap per player, in player order (P1 top, P2 right, P3 bottom, P4 left).
+# One keymap per player, in player order (P1 bottom, P2 top). Both players use
+# horizontal tracks, so the slide keys move the blaster left and right on screen.
 KEYMAPS = [
     KeyMap(pygame.K_a, pygame.K_d, pygame.K_q, pygame.K_e, pygame.K_s,
            "A / D slide    Q / E aim    S fire"),
-    KeyMap(pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT, pygame.K_RSHIFT,
-           "Up / Down slide    Left / Right aim    Right Shift fire"),
     KeyMap(pygame.K_j, pygame.K_l, pygame.K_u, pygame.K_o, pygame.K_k,
            "J / L slide    U / O aim    K fire"),
-    KeyMap(pygame.K_t, pygame.K_g, pygame.K_r, pygame.K_y, pygame.K_f,
-           "T / G slide    R / Y aim    F fire"),
 ]
 
 

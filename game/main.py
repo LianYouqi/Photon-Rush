@@ -34,8 +34,8 @@ def build_controllers(n_players, source):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
-    parser.add_argument("--players", type=int, default=1, choices=range(1, 5),
-                        help="1 = solo (default); 2-4 = players race for the same targets")
+    parser.add_argument("--players", type=int, default=1, choices=range(1, 3),
+                        help="1 = solo (default); 2 = two players across from each other race for the same targets")
     parser.add_argument("--time", type=float, default=C.ROUND_SECONDS, help="round length in seconds")
     parser.add_argument("--input", choices=["keyboard", "hub"], default="keyboard",
                         help="keyboard (default) or physical blasters over Bluetooth")

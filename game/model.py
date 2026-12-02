@@ -120,6 +120,8 @@ def _ray_circle_t(ox, oy, dx, dy, cx, cy, r):
 
 class Game:
     def __init__(self, n_players=1, round_seconds=C.ROUND_SECONDS, seed=None):
+        if not 1 <= n_players <= len(C.PLAYERS):
+            raise ValueError(f"n_players must be between 1 and {len(C.PLAYERS)}, got {n_players}")
         self.round_seconds = round_seconds
         self.rng = random.Random(seed)
         self.players = [Player(i, *C.PLAYERS[i][:3], C.PLAYERS[i][3]) for i in range(n_players)]

@@ -1,6 +1,6 @@
 # Tabletop Laser Arena
 
-Four-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads all four hubs and runs the game on a monitor or projector. Players don't shoot each other: targets appear on screen and everyone races to hit the most of them before the timer runs out.
+One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit across from each other. Players don't shoot each other: targets appear on screen and everyone races to hit the most of them before the timer runs out.
 
 Right now the game runs with one shooter and keyboard controls, so it can be built and tested without the hardware. The keyboard is a stand-in: each blaster's real inputs will replace it later (see "Replacing the keyboard with the blasters").
 
@@ -8,7 +8,7 @@ Right now the game runs with one shooter and keyboard controls, so it can be bui
 
 ```powershell
 .\.venv\Scripts\python.exe -m game                          # one shooter + moving targets, 90 s round
-.\.venv\Scripts\python.exe -m game --players 2 --time 30    # 2-4 players race for the same targets
+.\.venv\Scripts\python.exe -m game --players 2 --time 30    # two players, across from each other, race for the same targets
 ```
 
 Use the `.venv` Python (3.14), which has the dependencies installed. Run it as a
@@ -25,8 +25,8 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | F11 | fullscreen |
 | Esc | quit |
 
-Solo shooter (bottom edge): **A / D** slide, **Q / E** aim, **S** fire. Keys for
-players 2-4 are listed on the start screen.
+Player 1 (bottom edge): **A / D** slide, **Q / E** aim, **S** fire.
+Player 2 (top edge): **J / L** slide, **U / O** aim, **K** fire.
 
 ## What the game does
 
@@ -35,12 +35,12 @@ players 2-4 are listed on the start screen.
   target scores it. The most targets when the timer ends wins.
 - **Solo (default):** one shooter and four targets. The game-over screen shows
   targets hit, shots and accuracy.
-- **Multiplayer (`--players 2-4`):** blasters on the four edges. There are two more
-  targets on screen for each extra player (4, 6, 8, 10). Players can't hurt each
-  other, and lasers pass through other blasters. If two lasers hit the same
-  target in the same frame, one player is picked at random. The results screen
-  ranks players; ties go to whoever needed fewer shots. Built and tested on the
-  keyboard, off by default until the other blasters exist.
+- **Two players (`--players 2`):** P1 on the bottom edge and P2 on the top edge, across
+  from each other. Six targets are on screen instead of four. Players can't hurt each
+  other, and lasers pass through the other blaster. If two lasers hit the same target
+  in the same frame, one player is picked at random. The results screen ranks both
+  players; a tie on targets goes to whoever needed fewer shots. Built and tested on
+  the keyboard, off by default until the second blaster exists.
 - **Lasers:** instant straight-line shots with a fire cooldown. They hit the
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
@@ -111,7 +111,8 @@ Written and tested against a simulated hub only; **not yet tried on real hardwar
    shows raw readings, the mapped game values and the readings per second.
 7. **Calibrate (once per blaster):** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py`
    walks through slide end, turn direction and fire threshold, and saves
-   `calibration.json` (not committed; it belongs to your hardware).
+   `calibration.json` (not committed; it belongs to your hardware). For player 2 (top
+   edge) add `--name "<its hub name>" --edge top`.
 8. **Play:** `.\.venv\Scripts\python.exe -m game --input hub`
 
 The game downloads and starts `hub/blaster_hub.py` itself and stops it when you quit.
@@ -145,7 +146,7 @@ Next:
 - [ ] Finish the blaster and track; add sound files
 
 Later:
-- [ ] Build blasters 2-4 and integrate all four (test four Bluetooth connections at once)
+- [ ] Build the second blaster and integrate both (test two Bluetooth connections at once)
 - [ ] Final polish
 
 ## Future ideas
