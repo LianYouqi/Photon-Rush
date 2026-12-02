@@ -13,9 +13,7 @@ from . import config as C
 # event name -> sound file name (assets/sounds/<name>.wav)
 EVENT_SOUNDS = {
     "shot": "shot",
-    "kill": "hit",
     "target": "target_pop",
-    "respawn": "respawn",
     "round_start": "countdown",
     "round_end": "round_end",
 }

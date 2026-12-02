@@ -128,8 +128,7 @@ class Renderer:
             self.draw_pop(pop)
         if C.AIM_GUIDE and game.phase == "playing":
             for p in game.players:
-                if p.alive:
-                    self.draw_aim_guide(game, p)
+                self.draw_aim_guide(game, p)
         for b in game.beams:
             self.draw_beam(b)
         for p in game.players:
@@ -207,28 +206,12 @@ class Renderer:
     def draw_blaster(self, p: Player):
         pos = self.to_screen(*p.pos)
         r = C.BODY_RADIUS
-        if not p.alive:
-            # Ghost outline with a ring that fills as the respawn approaches.
-            draw_shape(self.screen, p.shape, lerp(BG, p.color, 0.35), pos, r,
-                       facing=p.heading, width=2)
-            progress = 1.0 - p.respawn_left / C.RESPAWN_SECONDS
-            rect = pygame.Rect(0, 0, r * 2 + 14, r * 2 + 14)
-            rect.center = pos
-            pygame.draw.arc(self.screen, p.color, rect, math.pi / 2,
-                            math.pi / 2 + 2 * math.pi * progress, 4)
-            return
-
-        blink_off = p.protect_left > 0 and int(p.protect_left * 10) % 2 == 0
         dx, dy = p.direction
-        barrel_color = lighten(p.color, 0.6)
         start = (pos[0] + dx * r * 0.3, pos[1] + dy * r * 0.3)
         end = (pos[0] + dx * (r + 18), pos[1] + dy * (r + 18))
-        if blink_off:
-            draw_shape(self.screen, p.shape, p.color, pos, r, facing=p.heading, width=2)
-        else:
-            pygame.draw.line(self.screen, barrel_color, start, end, 9)
-            draw_shape(self.screen, p.shape, p.color, pos, r, facing=p.heading)
-            self.text(p.name, 16, (10, 14, 24), center=pos)
+        pygame.draw.line(self.screen, lighten(p.color, 0.6), start, end, 9)
+        draw_shape(self.screen, p.shape, p.color, pos, r, facing=p.heading)
+        self.text(p.name, 16, (10, 14, 24), center=pos)
         if p.cooldown > C.FIRE_COOLDOWN - 0.07:
             pygame.draw.circle(self.screen, (255, 255, 255), (int(end[0]), int(end[1])), 8)
 
@@ -237,15 +220,15 @@ class Renderer:
         w, h, gap = 210, 56, 18
         x = (C.WINDOW_W - (n * w + (n - 1) * gap)) // 2
         y = C.ARENA_Y + C.ARENA + 18
-        lead = max(p.kills for p in game.players)
+        lead = max(p.score for p in game.players)
         for p in game.players:
             card = pygame.Rect(x, y, w, h)
             pygame.draw.rect(self.screen, PANEL, card, border_radius=12)
-            if n > 1 and lead > 0 and p.kills == lead:
+            if n > 1 and lead > 0 and p.score == lead:
                 pygame.draw.rect(self.screen, p.color, card, 3, border_radius=12)
             draw_shape(self.screen, p.shape, p.color, (card.x + 30, card.centery), 13)
             self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery))
-            self.text(str(p.kills), 34, p.color, midright=(card.right - 18, card.centery))
+            self.text(str(p.score), 34, p.color, midright=(card.right - 18, card.centery))
             x += w + gap
 
     # ---- overlays ------------------------------------------------------
@@ -258,8 +241,8 @@ class Renderer:
         cx = C.ARENA_X + C.ARENA // 2
         y = C.ARENA_Y + 150
         self.text("LASER ARENA", 64, TEXT, center=(cx, y))
-        goal = ("Hit as many targets as you can before time runs out" if game.target_mode
-                else "Most eliminations before time runs out wins")
+        goal = ("Hit as many targets as you can before time runs out" if len(game.players) == 1
+                else "Hit the most targets before time runs out")
         self.text(goal, 22, DIM, center=(cx, y + 50))
         y += 120
         for p in game.players:
@@ -275,26 +258,23 @@ class Renderer:
         cx = C.ARENA_X + C.ARENA // 2
         y = C.ARENA_Y + 140
         self.text("TIME!", 64, TEXT, center=(cx, y))
-        if game.target_mode:
+        if len(game.players) == 1:
             p = game.players[0]
-            self.text(f"{p.kills} target{'' if p.kills == 1 else 's'} hit", 44, p.color, center=(cx, y + 70))
-            acc = round(100 * p.kills / p.shots) if p.shots else 0
-            self.text(f"{p.shots} shots   {acc}% accuracy", 28, TEXT, center=(cx, y + 140))
-            if int(self.t * 1.5) % 2 == 0:
-                self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))
-            return
-        winners = game.winners()
-        if len(winners) == 1:
-            self.text(f"{winners[0].name} wins", 40, winners[0].color, center=(cx, y + 65))
+            self.text(f"{p.score} target{'' if p.score == 1 else 's'} hit", 44, p.color, center=(cx, y + 70))
+            self.text(f"{p.shots} shots   {p.accuracy}% accuracy", 28, TEXT, center=(cx, y + 140))
         else:
-            self.text("It's a tie: " + ", ".join(p.name for p in winners), 36, TEXT, center=(cx, y + 65))
-        y += 150
-        for rank, p in enumerate(game.ranking(), 1):
-            self.text(f"{rank}.", 26, DIM, midright=(cx - 150, y))
-            draw_shape(self.screen, p.shape, p.color, (cx - 120, y), 13)
-            self.text(p.name, 26, TEXT, midleft=(cx - 90, y))
-            self.text(f"{p.kills} elim", 26, p.color, midleft=(cx + 10, y))
-            self.text(f"{p.deaths} death{'' if p.deaths == 1 else 's'}", 20, DIM, midleft=(cx + 120, y + 2))
-            y += 50
+            winners = game.winners()
+            if len(winners) == 1:
+                self.text(f"{winners[0].name} wins", 40, winners[0].color, center=(cx, y + 65))
+            else:
+                self.text("It's a tie: " + ", ".join(p.name for p in winners), 36, TEXT, center=(cx, y + 65))
+            y += 150
+            for rank, p in enumerate(game.ranking(), 1):
+                self.text(f"{rank}.", 26, DIM, midright=(cx - 150, y))
+                draw_shape(self.screen, p.shape, p.color, (cx - 120, y), 13)
+                self.text(p.name, 26, TEXT, midleft=(cx - 90, y))
+                self.text(f"{p.score} target{'' if p.score == 1 else 's'}", 26, p.color, midleft=(cx + 10, y))
+                self.text(f"{p.accuracy}% accuracy", 20, DIM, midleft=(cx + 140, y + 2))
+                y += 50
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))

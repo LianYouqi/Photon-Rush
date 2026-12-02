@@ -1,5 +1,9 @@
 """Game simulation. No pygame here, so it can be tested without a window.
 
+Every player shoots at the same pool of moving targets; whoever hits a target
+scores it, and the most targets when the timer ends wins. Lasers pass through
+other players' blasters.
+
 Coordinates are arena-local: (0, 0) is the arena's top-left, y grows downward.
 Angles are in degrees; positive is clockwise on screen.
 """
@@ -36,12 +40,8 @@ class Player:
     edge: str
     slide: float = 0.5
     aim: float = 0.0
-    alive: bool = True
-    respawn_left: float = 0.0
-    protect_left: float = 0.0
     cooldown: float = 0.0
-    kills: int = 0     # players eliminated, or targets hit in single-player
-    deaths: int = 0
+    score: int = 0     # targets hit
     shots: int = 0
 
     @property
@@ -58,8 +58,9 @@ class Player:
         return (math.cos(h), math.sin(h))
 
     @property
-    def vulnerable(self):
-        return self.alive and self.protect_left <= 0
+    def accuracy(self):
+        """Percent of shots that hit a target (0 if nothing fired yet)."""
+        return round(100 * self.score / self.shots) if self.shots else 0
 
 
 @dataclass
@@ -122,23 +123,25 @@ class Game:
         self.round_seconds = round_seconds
         self.rng = random.Random(seed)
         self.players = [Player(i, *C.PLAYERS[i][:3], C.PLAYERS[i][3]) for i in range(n_players)]
-        # With a single shooter there is nobody to hit, so targets appear instead.
-        self.target_mode = n_players == 1
-        if self.target_mode:
+        if n_players == 1:
             self.players[0].edge = C.SOLO_EDGE
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
         self.beams: list[Beam] = []
-        self.events: list[tuple] = []   # ("shot", idx) / ("kill", shooter, victim), drained by the caller
+        self.events: list[tuple] = []   # ("shot", idx) / ("target", idx, x, y) / ..., drained by the caller
         self.phase = "ready"            # ready -> playing -> over
         self.time_left = float(round_seconds)
 
+    @property
+    def target_count(self):
+        """How many targets are on screen at once: more players, more targets."""
+        return C.TARGET_COUNT + (len(self.players) - 1) * C.TARGET_COUNT_PER_EXTRA_PLAYER
+
     def start(self):
         for p in self.players:
-            p.kills = p.deaths = p.shots = 0
-            p.alive = True
-            p.respawn_left = p.protect_left = p.cooldown = 0.0
+            p.score = p.shots = 0
+            p.cooldown = 0.0
         self.beams.clear()
         self.targets.clear()
         self.pops.clear()
@@ -148,39 +151,33 @@ class Game:
         self.events.append(("round_start",))
 
     def ranking(self):
-        return sorted(self.players, key=lambda p: (-p.kills, p.deaths, p.idx))
+        """Best first; ties go to the player who needed fewer shots."""
+        return sorted(self.players, key=lambda p: (-p.score, p.shots, p.idx))
 
     def winners(self):
-        top = max(p.kills for p in self.players)
-        return [p for p in self.players if p.kills == top]
+        top = max(p.score for p in self.players)
+        return [p for p in self.players if p.score == top]
 
-    def _trace(self, p, hittable_players):
-        """Follow p's laser from its blaster to the first thing it hits (or the arena wall).
+    def _trace(self, p):
+        """Follow p's laser from its blaster to the first target it hits (or the arena wall).
 
         Used for real shots and for the aim guide, so the preview always matches
-        what a shot would do. Returns (victim, (x0, y0, x1, y1)); victim is a
-        Player, a Target, or None if the beam only reaches the wall.
+        what a shot would do. Returns (target, (x0, y0, x1, y1)); target is None
+        if the beam only reaches the wall. Other players' blasters never block it.
         """
         ox, oy = p.pos
         dx, dy = p.direction
-        victim, t_hit = None, _ray_exit_t(ox, oy, dx, dy)
-        for q in hittable_players:
-            if q is p:
-                continue
-            cx, cy = q.pos
-            t = _ray_circle_t(ox, oy, dx, dy, cx, cy, C.HIT_RADIUS)
-            if t is not None and t < t_hit:
-                victim, t_hit = q, t
+        hit, t_hit = None, _ray_exit_t(ox, oy, dx, dy)
         for tg in self.targets:
             t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius)
             if t is not None and t < t_hit:
-                victim, t_hit = tg, t
-        return victim, (ox, oy, ox + dx * t_hit, oy + dy * t_hit)
+                hit, t_hit = tg, t
+        return hit, (ox, oy, ox + dx * t_hit, oy + dy * t_hit)
 
     def aim_line(self, p):
         """Where p's laser would end if it fired right now: (x0, y0, x1, y1, will_hit)."""
-        victim, line = self._trace(p, [q for q in self.players if q.vulnerable])
-        return (*line, victim is not None)
+        hit, line = self._trace(p)
+        return (*line, hit is not None)
 
     def _spawn_target(self):
         lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
@@ -206,7 +203,7 @@ class Game:
                 t.y = min(hi, max(lo, t.y))
                 t.vy = -t.vy
         self.targets = [t for t in self.targets if t.age < t.life]
-        if len(self.targets) < C.TARGET_COUNT:
+        if len(self.targets) < self.target_count:
             self.spawn_timer -= dt
             if self.spawn_timer <= 0:
                 self._spawn_target()
@@ -232,48 +229,31 @@ class Game:
         for pop in self.pops:
             pop.age += dt
         self.pops = [pop for pop in self.pops if pop.age < C.POP_SECONDS]
-        if playing and self.target_mode:
-            self._update_targets(dt)
-
         for p in self.players:
             p.cooldown = max(0.0, p.cooldown - dt)
-            p.protect_left = max(0.0, p.protect_left - dt)
-            if not p.alive:
-                p.respawn_left -= dt
-                if p.respawn_left <= 0:
-                    p.alive = True
-                    p.respawn_left = 0.0
-                    p.protect_left = C.SPAWN_PROTECT
-                    self.events.append(("respawn", p.idx))
 
         if not playing:
             return
+        self._update_targets(dt)
 
-        # Resolve all shots against the same snapshot so simultaneous shots
-        # are fair (a mutual kill is possible, lower player number doesn't win ties).
-        targets = [p for p in self.players if p.vulnerable]
-        hits = []
+        # All shots this frame are traced against the same targets, then resolved
+        # together. If several players hit the same target in one frame, one of
+        # them is picked at random so no player number has priority.
+        claims = {}   # id(target) -> (target, [players who hit it])
         for p, s in zip(self.players, states):
-            if not (s.fire and p.alive and p.cooldown <= 0):
+            if not (s.fire and p.cooldown <= 0):
                 continue
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
-            victim, (x0, y0, x1, y1) = self._trace(p, targets)   # victim is a Player, a Target or None
-            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, victim is not None))
+            target, (x0, y0, x1, y1) = self._trace(p)
+            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, target is not None))
             self.events.append(("shot", p.idx))
-            if victim:
-                hits.append((p, victim))
+            if target:
+                claims.setdefault(id(target), (target, []))[1].append(p)
 
-        for shooter, victim in hits:
-            if isinstance(victim, Target):
-                if victim in self.targets:
-                    self.targets.remove(victim)
-                    self.pops.append(Pop(victim.x, victim.y))
-                    shooter.kills += 1
-                    self.events.append(("target", shooter.idx, victim.x, victim.y))
-            elif victim.alive:
-                victim.alive = False
-                victim.respawn_left = C.RESPAWN_SECONDS
-                victim.deaths += 1
-                shooter.kills += 1
-                self.events.append(("kill", shooter.idx, victim.idx))
+        for target, shooters in claims.values():
+            winner = self.rng.choice(shooters)
+            self.targets.remove(target)
+            self.pops.append(Pop(target.x, target.y))
+            winner.score += 1
+            self.events.append(("target", winner.idx, target.x, target.y))

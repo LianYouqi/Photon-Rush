@@ -9,9 +9,7 @@ its built-in look), so you can add files one at a time.
 | File name | Plays when |
 |---|---|
 | `shot` | a blaster fires |
-| `hit` | a player is eliminated |
-| `target_pop` | a target is hit (solo mode) |
-| `respawn` | an eliminated player comes back |
+| `target_pop` | a target is hit |
 | `countdown` | a round starts |
 | `round_end` | the timer reaches zero |
 

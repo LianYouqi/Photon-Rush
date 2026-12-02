@@ -63,13 +63,6 @@ class Effects:
                 self.burst(x, y, C.TARGET_COLOR, 18)
                 self.popups.append(Popup(x, y - 30, "+1", game.players[idx].color))
                 self.add_shake(C.SHAKE_HIT)
-            elif kind == "kill":
-                _, _shooter, victim = event
-                p = game.players[victim]
-                x, y = p.pos
-                self.burst(x, y, p.color, 28)
-                self.add_shake(C.SHAKE_KILL)
-                self.flash_screen(p.color, 0.25)
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)
 

@@ -1,6 +1,6 @@
 # Tabletop Laser Arena
 
-Four-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads all four hubs and runs the game on a monitor or projector.
+Four-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads all four hubs and runs the game on a monitor or projector. Players don't shoot each other: targets appear on screen and everyone races to hit the most of them before the timer runs out.
 
 Right now the game runs with one shooter and keyboard controls, so it can be built and tested without the hardware. The keyboard is a stand-in: each blaster's real inputs will replace it later (see "Replacing the keyboard with the blasters").
 
@@ -8,7 +8,7 @@ Right now the game runs with one shooter and keyboard controls, so it can be bui
 
 ```powershell
 .\.venv\Scripts\python.exe -m game                          # one shooter + moving targets, 90 s round
-.\.venv\Scripts\python.exe -m game --players 2 --time 30    # head-to-head (2-4 players)
+.\.venv\Scripts\python.exe -m game --players 2 --time 30    # 2-4 players race for the same targets
 ```
 
 Use the `.venv` Python (3.14), which has the dependencies installed. Run it as a
@@ -30,14 +30,19 @@ players 2-4 are listed on the start screen.
 
 ## What the game does
 
-- **Solo target practice (default):** four moving bullseye targets appear, drift,
-  blink out if missed, and are replaced. Score is targets hit; the game-over
-  screen shows shots and accuracy.
-- **Head-to-head (`--players 2-4`):** blasters on the four edges, eliminations,
-  respawn after 1.5 s with spawn protection, ranking at the end. Built and
-  tested, but off by default until the other blasters exist.
+- **Targets:** moving bullseye targets appear, drift around the arena, blink out if
+  missed, and are replaced. Everyone shoots at the same pool; whoever hits a
+  target scores it. The most targets when the timer ends wins.
+- **Solo (default):** one shooter and four targets. The game-over screen shows
+  targets hit, shots and accuracy.
+- **Multiplayer (`--players 2-4`):** blasters on the four edges. There are two more
+  targets on screen for each extra player (4, 6, 8, 10). Players can't hurt each
+  other, and lasers pass through other blasters. If two lasers hit the same
+  target in the same frame, one player is picked at random. The results screen
+  ranks players; ties go to whoever needed fewer shots. Built and tested on the
+  keyboard, off by default until the other blasters exist.
 - **Lasers:** instant straight-line shots with a fire cooldown. They hit the
-  first target or player on the line.
+  first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
 - **Feedback:** hit bursts, "+1" popups, screen shake and flashes. Sound effects
@@ -46,7 +51,7 @@ players 2-4 are listed on the start screen.
 ## Settings
 
 Everything tunable is in [`game/config.py`](game/config.py): round length,
-respawn time, fire cooldown, beam duration, aim limit, target count/size/speed,
+fire cooldown, beam duration, aim limit, target count/size/speed,
 the solo shooter's edge (`SOLO_EDGE`), aim guide, volumes and effects.
 
 ## Layout
@@ -65,7 +70,7 @@ the solo shooter's edge (`SOLO_EDGE`), aim guide, volumes and effects.
 Each frame, `game/main.py` asks every controller for a `ControllerState`
 (`slide` 0-1 along the track, `aim` in degrees, `fire`), passes them to
 `Game.update()` in `model.py`, then draws with `render.py`. The simulation emits
-events (shot, kill, target, respawn, round start/end) that `audio.py` and
+events (shot, target, round start/end) that `audio.py` and
 `effects.py` react to, so the rules contain no sound or drawing code.
 
 ## How the blasters plug in
@@ -131,7 +136,7 @@ aiming will feel laggy and USB is worth trying.
 ## Milestones
 
 Done:
-- [x] Game: arena, solo target practice, 2-4 player mode, timer and scoring (playable on the keyboard)
+- [x] Game: arena, solo target practice, multiplayer target race, timer and scoring (playable on the keyboard)
 - [x] Feedback: aim guide, visual effects, audio system (no sound files yet)
 - [x] Blaster input: Bluetooth connection, calibration tool and live monitor; a real hub streams readings
 

@@ -7,14 +7,11 @@ ARENA_X, ARENA_Y = 120, 70     # top-left of the arena in the window
 
 # Rules
 ROUND_SECONDS = 90
-RESPAWN_SECONDS = 1.5
-SPAWN_PROTECT = 1.0            # invulnerable (and visibly blinking) after respawn
 FIRE_COOLDOWN = 0.35
 BEAM_SECONDS = 0.15            # how long a laser stays on screen
 
 # Blasters
 BODY_RADIUS = 22
-HIT_RADIUS = 26
 AIM_LIMIT = 75                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
@@ -26,7 +23,6 @@ MUSIC_VOLUME = 0.5             # 0.0 - 1.0
 EFFECTS = True                 # particles, popups, screen shake, flashes
 SHAKE_SHOT = 2                 # screen shake strength (px) when firing
 SHAKE_HIT = 5                  # ... when a target is hit
-SHAKE_KILL = 9                 # ... when a player is eliminated
 SHAKE_DECAY = 30               # how fast shake dies down (px/s)
 TARGET_COLOR = (235, 64, 52)
 
@@ -36,14 +32,15 @@ AIM_DASH = 14                  # length of each dash
 AIM_GAP = 10                   # space between dashes
 AIM_GUIDE_SPEED = 70           # px/s the dashes march toward the target; 0 = still
 
-# Which edge the shooter sits on in single-player mode: "top", "bottom", "left" or "right".
-# (In 2-4 player mode each player uses the edge listed in PLAYERS below.)
+# Which edge the shooter sits on when playing alone: "top", "bottom", "left" or "right".
+# (With 2-4 players each uses the edge listed in PLAYERS below.)
 # Note: with "left" or "right" the track runs up/down, so the slide keys
 # (A/D for P1) move the blaster up/down on screen.
 SOLO_EDGE = "bottom"
 
-# Targets (single-player mode: the only things to shoot at)
-TARGET_COUNT = 4               # on screen at once
+# Targets: shared by all players; whoever hits one scores it
+TARGET_COUNT = 4               # on screen at once with one player
+TARGET_COUNT_PER_EXTRA_PLAYER = 2   # added for each additional player (4, 6, 8, 10)
 TARGET_RADIUS = 24
 TARGET_MARGIN = 80             # targets stay this far inside the arena edges
 TARGET_SPEED = (30, 80)        # px/s, min and max
