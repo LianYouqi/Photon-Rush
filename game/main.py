@@ -4,7 +4,7 @@ import argparse
 
 import pygame
 
-from input.controller import KEYMAPS, KeyboardController
+from input.controller import KEYMAPS, LASER_KEYS, KeyboardController
 from input.hub_controller import HubController, load_calibration
 
 from . import config as C
@@ -78,6 +78,13 @@ class App:
             self.change_mode(+1)
         elif key == pygame.K_TAB and phase == "over":
             self.game = self._new_game()       # back to the menu, same mode selected
+        elif C.LASER_SIZE_KEYS:
+            # Testing: each player's own keys resize only that player's laser.
+            for p, (shrink, grow, _label) in zip(self.game.players, LASER_KEYS):
+                if key == shrink:
+                    self.game.change_laser_width(p.idx, -1)
+                elif key == grow:
+                    self.game.change_laser_width(p.idx, +1)
 
     def frame(self, dt):
         """Advance the game by dt seconds and draw it (the caller flips the display)."""

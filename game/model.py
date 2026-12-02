@@ -43,6 +43,7 @@ class Player:
     cooldown: float = 0.0
     score: int = 0     # targets hit
     shots: int = 0
+    laser_width: float = 6.0   # px; this player's own beam width and hitbox (see Game.set_laser_width)
 
     @property
     def pos(self):
@@ -72,6 +73,7 @@ class Beam:
     x1: float
     y1: float
     hit: bool
+    width: float = 6.0      # the shooter's laser width when it fired
     age: float = 0.0
 
 
@@ -127,6 +129,8 @@ class Game:
         self.players = [Player(i, *C.PLAYERS[i][:3], C.PLAYERS[i][3]) for i in range(n_players)]
         if n_players == 1:
             self.players[0].edge = C.SOLO_EDGE
+        for p in self.players:
+            self.set_laser_width(p.idx, C.LASER_WIDTHS[min(p.idx, len(C.LASER_WIDTHS) - 1)])
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
@@ -160,18 +164,33 @@ class Game:
         top = max(p.score for p in self.players)
         return [p for p in self.players if p.score == top]
 
+    def set_laser_width(self, idx, width):
+        """Set ONE player's laser width (clamped to the configured range). Other players
+        keep their own. Returns the width actually set."""
+        width = min(C.LASER_WIDTH_MAX, max(C.LASER_WIDTH_MIN, float(width)))
+        self.players[idx].laser_width = width
+        return width
+
+    def change_laser_width(self, idx, steps):
+        """Grow (steps > 0) or shrink (steps < 0) one player's laser by LASER_WIDTH_STEP per step."""
+        return self.set_laser_width(idx, self.players[idx].laser_width + steps * C.LASER_WIDTH_STEP)
+
     def _trace(self, p):
         """Follow p's laser from its blaster to the first target it hits (or the arena wall).
 
         Used for real shots and for the aim guide, so the preview always matches
         what a shot would do. Returns (target, (x0, y0, x1, y1)); target is None
         if the beam only reaches the wall. Other players' blasters never block it.
+
+        The beam has p's width, so it touches a target when the target's center is
+        within (target radius + half the beam width) of the beam's center line.
         """
         ox, oy = p.pos
         dx, dy = p.direction
+        reach = p.laser_width / 2
         hit, t_hit = None, _ray_exit_t(ox, oy, dx, dy)
         for tg in self.targets:
-            t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius)
+            t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius + reach)
             if t is not None and t < t_hit:
                 hit, t_hit = tg, t
         return hit, (ox, oy, ox + dx * t_hit, oy + dy * t_hit)
@@ -248,7 +267,7 @@ class Game:
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
             target, (x0, y0, x1, y1) = self._trace(p)
-            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, target is not None))
+            self.beams.append(Beam(p.idx, p.color, x0, y0, x1, y1, target is not None, p.laser_width))
             self.events.append(("shot", p.idx))
             if target:
                 claims.setdefault(id(target), (target, []))[1].append(p)
