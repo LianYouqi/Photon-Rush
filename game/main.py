@@ -1,4 +1,4 @@
-"""Entry point: python -m game [--players N] [--time SECONDS]"""
+"""Entry point: python -m game [--players N] [--time SECONDS] [--input keyboard|hub]"""
 
 import argparse
 
@@ -14,28 +14,93 @@ from .model import Game
 from .render import Renderer
 
 
+def build_controller(i, source):
+    """The controller for player i: the keyboard, or a physical blaster if config.HUB_NAMES has one."""
+    if source == "hub" and i < len(C.HUB_NAMES):
+        name = C.HUB_NAMES[i]
+        calibration, found = load_calibration(name)
+        if not found:
+            print(f"No calibration saved for hub '{name}', using defaults. "
+                  f"Run: python tools/calibrate_blaster.py --name \"{name}\"")
+        return HubController(name, calibration)
+    if source == "hub":
+        print(f"No hub configured for P{i + 1} (see HUB_NAMES in game/config.py); using the keyboard.")
+    return KeyboardController(KEYMAPS[i], C.AIM_LIMIT)
+
+
 def build_controllers(n_players, source):
-    """One controller per player: keyboard, or a physical blaster per entry in config.HUB_NAMES."""
-    controllers = []
-    for i in range(n_players):
-        if source == "hub" and i < len(C.HUB_NAMES):
-            name = C.HUB_NAMES[i]
-            calibration, found = load_calibration(name)
-            if not found:
-                print(f"No calibration saved for hub '{name}', using defaults. "
-                      f"Run: python tools/calibrate_blaster.py --name \"{name}\"")
-            controllers.append(HubController(name, calibration))
-        else:
-            if source == "hub":
-                print(f"No hub configured for P{i + 1} (see HUB_NAMES in game/config.py); using the keyboard.")
-            controllers.append(KeyboardController(KEYMAPS[i], C.AIM_LIMIT))
-    return controllers
+    return [build_controller(i, source) for i in range(n_players)]
+
+
+class App:
+    """The running program: menu (game mode choice), controllers, game, feedback and drawing."""
+
+    def __init__(self, screen, players=1, round_seconds=C.ROUND_SECONDS, source="keyboard"):
+        self.source = source
+        self.round_seconds = round_seconds
+        self.mode_index = next((i for i, m in enumerate(C.MODES) if m[1] == players), 0)
+        # Controllers are created the first time a player is needed and then kept, so
+        # switching modes back and forth never reconnects a hub.
+        self.controllers = {}
+        self.game = self._new_game()
+        self.renderer = Renderer(screen)
+        self.audio = AudioManager()
+        self.effects = Effects()
+
+    @property
+    def mode(self):
+        return C.MODES[self.mode_index]
+
+    def _new_game(self):
+        return Game(self.mode[1], self.round_seconds)
+
+    def controller(self, i):
+        if i not in self.controllers:
+            self.controllers[i] = build_controller(i, self.source)
+        return self.controllers[i]
+
+    def change_mode(self, step):
+        """Menu only: select the previous (-1) or next (+1) game mode and set up a fresh game."""
+        if self.game.phase != "ready" or len(C.MODES) < 2:
+            return
+        self.mode_index = (self.mode_index + step) % len(C.MODES)
+        self.game = self._new_game()
+
+    def handle_key(self, key):
+        phase = self.game.phase
+        if key == pygame.K_m:
+            self.audio.toggle_mute()
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase != "playing":
+            self.game.start()
+        elif key in (pygame.K_LEFT, pygame.K_UP):
+            self.change_mode(-1)
+        elif key in (pygame.K_RIGHT, pygame.K_DOWN):
+            self.change_mode(+1)
+        elif key == pygame.K_TAB and phase == "over":
+            self.game = self._new_game()       # back to the menu, same mode selected
+
+    def frame(self, dt):
+        """Advance the game by dt seconds and draw it (the caller flips the display)."""
+        game = self.game
+        game.update(dt, [self.controller(i).poll(dt) for i in range(len(game.players))])
+        self.audio.update(game)
+        self.audio.handle(game.events)
+        self.effects.handle(game.events, game)
+        self.effects.update(dt)
+        game.events.clear()
+        self.renderer.draw(game, dt, self.effects, self.mode_index)
+
+    def close(self):
+        for c in self.controllers.values():
+            c.close()
+        self.audio.close()
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
-    parser.add_argument("--players", type=int, default=1, choices=range(1, 3),
-                        help="1 = solo (default); 2 = two players across from each other race for the same targets")
+    parser.add_argument("--players", type=int, default=1, choices=sorted({m[1] for m in C.MODES}),
+                        help="game mode to start on: 1 = solo (default), 2 = two players. "
+                             "You can change it on the menu.")
     parser.add_argument("--time", type=float, default=C.ROUND_SECONDS, help="round length in seconds")
     parser.add_argument("--input", choices=["keyboard", "hub"], default="keyboard",
                         help="keyboard (default) or physical blasters over Bluetooth")
@@ -45,12 +110,7 @@ def main(argv=None):
     screen = pygame.display.set_mode((C.WINDOW_W, C.WINDOW_H), pygame.SCALED | pygame.RESIZABLE, vsync=1)
     pygame.display.set_caption("Tabletop Laser Arena")
     clock = pygame.time.Clock()
-
-    game = Game(args.players, args.time)
-    controllers = build_controllers(args.players, args.input)
-    renderer = Renderer(screen)
-    audio = AudioManager()
-    effects = Effects()
+    app = App(screen, args.players, args.time, args.input)
 
     running = True
     while running:
@@ -61,25 +121,14 @@ def main(argv=None):
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
-                elif event.key == pygame.K_m:
-                    audio.toggle_mute()
                 elif event.key == pygame.K_F11:
                     pygame.display.toggle_fullscreen()
-                elif event.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and game.phase != "playing":
-                    game.start()
-
-        game.update(dt, [c.poll(dt) for c in controllers])
-        audio.update(game)
-        audio.handle(game.events)
-        effects.handle(game.events, game)
-        effects.update(dt)
-        game.events.clear()
-        renderer.draw(game, dt, effects)
+                else:
+                    app.handle_key(event.key)
+        app.frame(dt)
         pygame.display.flip()
 
-    for c in controllers:
-        c.close()
-    audio.close()
+    app.close()
     pygame.quit()
 
 

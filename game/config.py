@@ -5,6 +5,13 @@ WINDOW_W, WINDOW_H = 1000, 920
 ARENA = 760                    # arena is a square, ARENA x ARENA
 ARENA_X, ARENA_Y = 120, 70     # top-left of the arena in the window
 
+# Game modes shown on the menu: (name, number of players, one-line description).
+# Add a line here to add a menu entry; the number of players must not exceed len(PLAYERS).
+MODES = [
+    ("Solo", 1, "Hit as many targets as you can before time runs out"),
+    ("Two Players", 2, "Face off across the arena and race for the same targets"),
+]
+
 # Rules
 ROUND_SECONDS = 90
 FIRE_COOLDOWN = 0.35

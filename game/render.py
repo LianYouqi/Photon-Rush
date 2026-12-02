@@ -58,6 +58,7 @@ class Renderer:
         self.display = screen
         self.screen = pygame.Surface(screen.get_size())
         self._effects = None
+        self._mode_index = 0
         self.fonts = {}
         # Covers the arena plus the blasters that stick out past its edges.
         self.overlay = pygame.Surface((C.ARENA + 2 * self.OVERLAY_PAD, C.ARENA + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
@@ -79,9 +80,10 @@ class Renderer:
         return (int(C.ARENA_X + x), int(C.ARENA_Y + y))
 
     # ---- frame ---------------------------------------------------------
-    def draw(self, game: Game, dt=0.0, effects=None):
+    def draw(self, game: Game, dt=0.0, effects=None, mode_index=0):
         self.t += dt
         self._effects = effects
+        self._mode_index = mode_index   # which entry of config.MODES the menu highlights
         self.screen.fill(BG)
         self.draw_arena(game)
         if game.phase == "ready":
@@ -239,12 +241,25 @@ class Renderer:
     def draw_ready(self, game):
         self._dim_arena()
         cx = C.ARENA_X + C.ARENA // 2
-        y = C.ARENA_Y + 150
-        self.text("LASER ARENA", 64, TEXT, center=(cx, y))
-        goal = ("Hit as many targets as you can before time runs out" if len(game.players) == 1
-                else "Hit the most targets before time runs out")
-        self.text(goal, 22, DIM, center=(cx, y + 50))
-        y += 120
+        self.text("LASER ARENA", 64, TEXT, center=(cx, C.ARENA_Y + 110))
+
+        # Mode selector: one card per game mode, the chosen one highlighted
+        n = len(C.MODES)
+        w, h, gap = 250, 70, 20
+        x = cx - (n * w + (n - 1) * gap) // 2
+        y = C.ARENA_Y + 200
+        for i, (name, _players, _blurb) in enumerate(C.MODES):
+            card = pygame.Rect(x, y, w, h)
+            chosen = i == self._mode_index
+            pygame.draw.rect(self.screen, (34, 44, 70) if chosen else PANEL, card, border_radius=14)
+            pygame.draw.rect(self.screen, TEXT if chosen else BORDER, card, 3 if chosen else 1, border_radius=14)
+            self.text(name, 28, TEXT if chosen else DIM, center=card.center)
+            x += w + gap
+        self.text(C.MODES[self._mode_index][2], 22, DIM, center=(cx, y + h + 34))
+        if n > 1:
+            self.text("Left / Right: change mode", 18, DIM, center=(cx, y + h + 68))
+
+        y += h + 130
         for p in game.players:
             draw_shape(self.screen, p.shape, p.color, (cx - 330, y), 12)
             self.text(p.name, 22, p.color, midleft=(cx - 300, y))
@@ -278,3 +293,5 @@ class Renderer:
                 y += 50
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))
+        if len(C.MODES) > 1:
+            self.text("Tab: back to the menu to change mode", 18, DIM, center=(cx, C.ARENA_Y + C.ARENA - 50))

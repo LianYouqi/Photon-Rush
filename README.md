@@ -7,8 +7,8 @@ Right now the game runs with one shooter and keyboard controls, so it can be bui
 ## Run the game
 
 ```powershell
-.\.venv\Scripts\python.exe -m game                          # one shooter + moving targets, 90 s round
-.\.venv\Scripts\python.exe -m game --players 2 --time 30    # two players, across from each other, race for the same targets
+.\.venv\Scripts\python.exe -m game                          # starts on the menu with Solo selected
+.\.venv\Scripts\python.exe -m game --players 2 --time 30    # starts on Two Players, 30 s round
 ```
 
 Use the `.venv` Python (3.14), which has the dependencies installed. Run it as a
@@ -20,7 +20,9 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 
 | Key | Action |
 |---|---|
+| Left / Right (or Up / Down) | menu: change game mode |
 | Enter | start / restart a round |
+| Tab | results screen: back to the menu |
 | M | mute |
 | F11 | fullscreen |
 | Esc | quit |
@@ -29,6 +31,10 @@ Player 1 (bottom edge): **A / D** slide, **Q / E** aim, **S** fire.
 Player 2 (top edge): **J / L** slide, **U / O** aim, **K** fire.
 
 ## What the game does
+
+The start screen is a menu: pick a game mode with the arrow keys and press Enter. After a
+round, Enter plays the same mode again and Tab goes back to the menu to change it.
+Modes are listed in `MODES` in `game/config.py`.
 
 - **Targets:** moving bullseye targets appear, drift around the arena, blink out if
   missed, and are replaced. Everyone shoots at the same pool; whoever hits a
