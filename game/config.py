@@ -58,7 +58,7 @@ POP_SECONDS = 0.35             # length of the hit burst effect
 # Physical blasters (used with: python -m game --input hub)
 # Bluetooth name of each player's hub, in player order. A new Pybricks hub is called
 # "Pybricks Hub"; give each hub its own name in Pybricks Code before using several.
-HUB_NAMES = ["Pybricks Hub"]
+HUB_NAMES = ["Woodpecker", "Panda"]
 
 # Player look and placement: (name, color, shape, edge of the arena)
 # Two players sit across from each other.
