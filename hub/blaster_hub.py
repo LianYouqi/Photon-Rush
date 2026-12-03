@@ -16,9 +16,9 @@ from pybricks.parameters import Port
 from pybricks.tools import wait, StopWatch
 
 hub = PrimeHub()
-slide = Motor(Port.A)
-turn = Motor(Port.B)
-force = ForceSensor(Port.C)
+slide = Motor(Port.B)
+turn = Motor(Port.F)
+force = ForceSensor(Port.D)
 
 slide.reset_angle(0)
 turn.reset_angle(0)
