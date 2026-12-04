@@ -49,7 +49,6 @@ EFFECTS = True                 # particles, popups, screen shake, flashes
 SHAKE_SHOT = 2                 # screen shake strength (px) when firing
 SHAKE_HIT = 5                  # ... when a target is hit
 SHAKE_DECAY = 30               # how fast shake dies down (px/s)
-TARGET_COLOR = (235, 64, 52)
 
 # Aim guide: dashed line showing where the laser will go
 AIM_GUIDE = True               # set False to hide it
@@ -66,11 +65,30 @@ SOLO_EDGE = "bottom"
 # Targets: shared by all players; whoever hits one scores it
 TARGET_COUNT = 4               # on screen at once with one player
 TARGET_COUNT_PER_EXTRA_PLAYER = 2   # added for the second player (4 targets solo, 6 with two)
-TARGET_RADIUS = 24
 TARGET_MARGIN = 80             # targets stay this far inside the arena edges
-TARGET_SPEED = (30, 80)        # px/s, min and max
-TARGET_LIFE = (5.0, 8.0)       # seconds before an unhit target vanishes
 TARGET_SPAWN_DELAY = 0.35      # pause before a replacement appears
+
+# Target types. Each new target picks one at random. Add a line to add a type.
+#   weight  how often it appears compared with the others (6 vs 2 = three times as often; 0 = never)
+#   radius  size in px; this is also its hitbox (at most TARGET_MARGIN)
+#   speed   (min, max) px/s; each target gets a random speed in this range
+#   life    (min, max) seconds before an unhit target vanishes
+#   points  score for hitting it
+#   color   (R, G, B) of its rings, each value 0-255
+# While the game runs: press F5 to reload these (and the ramp below) from this file,
+# or call Game.set_target_type(...) from code. Changes apply to targets that appear afterwards.
+TARGET_TYPES = {
+    "standard": dict(weight=6, radius=24, speed=(30, 80),   life=(5.0, 8.0),  points=1, color=(235, 64, 52)),
+    "small":    dict(weight=2, radius=14, speed=(80, 140),  life=(3.5, 5.0),  points=3, color=(255, 196, 0)),
+    "big":      dict(weight=2, radius=40, speed=(15, 35),   life=(7.0, 10.0), points=1, color=(70, 190, 120)),
+}
+
+# Difficulty ramp: new targets get smaller and faster as the round goes on, reaching
+# these multipliers when the timer hits zero (1.0 = no change). Points don't change.
+TARGET_RAMP = True
+TARGET_RAMP_SIZE = 0.7         # x size at the end of the round
+TARGET_RAMP_SPEED = 1.6        # x speed at the end of the round
+TARGET_MIN_RADIUS = 8          # the ramp never shrinks a target below this
 POP_SECONDS = 0.35             # length of the hit burst effect
 
 # Physical blasters (used with: python -m game --input hub)

@@ -16,7 +16,6 @@ BORDER = (70, 82, 110)
 TEXT = (230, 235, 245)
 DIM = (130, 140, 165)
 RED = (255, 90, 90)
-TARGET_RED = C.TARGET_COLOR
 
 # Unit-sized outlines, pointing along +x so they can be rotated to face inward.
 SHAPES = {
@@ -32,6 +31,16 @@ def lerp(a, b, t):
 
 def lighten(c, t=0.45):
     return lerp(c, (255, 255, 255), t)
+
+
+def draw_bullseye(surf, color, center, r):
+    """A target: rings of its color and white."""
+    for frac, c in ((1.0, color), (0.68, TEXT), (0.4, color), (0.14, TEXT)):
+        pygame.draw.circle(surf, c, center, max(1, int(r * frac)))
+
+
+def points_label(n):
+    return f"{n} point{'' if n == 1 else 's'}"
 
 
 def draw_shape(surf, shape, color, center, r, facing=0.0, outline=True, width=0):
@@ -63,6 +72,11 @@ class Renderer:
         # Covers the arena plus the blasters that stick out past its edges.
         self.overlay = pygame.Surface((C.ARENA + 2 * self.OVERLAY_PAD, C.ARENA + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
         self.t = 0.0
+        self._notice, self._notice_until = "", 0.0
+
+    def notify(self, message, seconds=2.5):
+        """Show a short message at the top of the arena (e.g. after reloading settings)."""
+        self._notice, self._notice_until = message, self.t + seconds
 
     # ---- helpers -------------------------------------------------------
     def font(self, size):
@@ -102,7 +116,7 @@ class Renderer:
 
     def draw_header(self, game):
         self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
-        self.text("M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
+        self.text("F5 reload   M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
         secs = int(math.ceil(game.time_left))
         color = TEXT
         if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:
@@ -111,6 +125,13 @@ class Renderer:
         pill.center = (C.WINDOW_W // 2, 35)
         pygame.draw.rect(self.screen, PANEL, pill, border_radius=23)
         self.text(f"{secs // 60}:{secs % 60:02d}", 34, color, center=pill.center)
+        if self.t < self._notice_until:
+            box = self.font(18).size(self._notice)
+            panel = pygame.Rect(0, 0, box[0] + 32, box[1] + 14)
+            panel.midtop = (C.ARENA_X + C.ARENA // 2, C.ARENA_Y + 12)
+            pygame.draw.rect(self.screen, PANEL, panel, border_radius=10)
+            pygame.draw.rect(self.screen, BORDER, panel, 1, border_radius=10)
+            self.text(self._notice, 18, TEXT, center=panel.center)
 
     def draw_arena(self, game):
         ax, ay, a = C.ARENA_X, C.ARENA_Y, C.ARENA
@@ -185,18 +206,17 @@ class Renderer:
         r = tg.radius * min(1.0, tg.age / 0.25)  # grow in when it appears
         if r < 2:
             return
-        c = self.to_screen(tg.x, tg.y)
-        for frac, color in ((1.0, TARGET_RED), (0.68, TEXT), (0.4, TARGET_RED), (0.14, TEXT)):
-            pygame.draw.circle(self.screen, color, c, max(1, int(r * frac)))
+        draw_bullseye(self.screen, tg.color, self.to_screen(tg.x, tg.y), r)
 
     def draw_pop(self, pop):
         prog = pop.age / C.POP_SECONDS
         c = self.to_screen(pop.x, pop.y)
-        color = lerp(TARGET_RED, BG, prog)
-        pygame.draw.circle(self.screen, color, c, int(C.TARGET_RADIUS * (0.8 + 1.6 * prog)), 3)
+        color = lerp(pop.color, BG, prog)
+        k = pop.radius / 24              # the burst scales with the target's size
+        pygame.draw.circle(self.screen, color, c, int(pop.radius * (0.8 + 1.6 * prog)), 3)
         for i in range(8):
             a = i * math.pi / 4 + 0.4
-            r0, r1 = 14 + 36 * prog, 24 + 44 * prog
+            r0, r1 = k * (14 + 36 * prog), k * (24 + 44 * prog)
             pygame.draw.line(self.screen, color,
                              (c[0] + math.cos(a) * r0, c[1] + math.sin(a) * r0),
                              (c[0] + math.cos(a) * r1, c[1] + math.sin(a) * r1), 3)
@@ -226,7 +246,7 @@ class Renderer:
 
     def draw_scores(self, game):
         n = len(game.players)
-        w, h, gap = 210, 56, 18
+        w, h, gap = 250, 56, 18
         x = (C.WINDOW_W - (n * w + (n - 1) * gap)) // 2
         y = C.ARENA_Y + C.ARENA + 18
         lead = max(p.score for p in game.players)
@@ -277,8 +297,21 @@ class Renderer:
         if C.LASER_SIZE_KEYS:
             keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, LASER_KEYS))
             self.text(f"Laser size (shrink / grow)   {keys}", 18, DIM, center=(cx, y + 6))
+        self.draw_target_legend(game, cx, y + 56)
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to start", 34, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 110))
+
+    def draw_target_legend(self, game, cx, y):
+        """One bullseye per target type that can appear, at its relative size, with its points."""
+        types = [t for t in game.target_types.values() if t["weight"] > 0]
+        if not types:
+            return
+        w = 175
+        x = cx - len(types) * w // 2
+        for t in types:
+            draw_bullseye(self.screen, t["color"], (x + 30, y), max(6, min(24, t["radius"] * 0.6)))
+            self.text(points_label(t["points"]), 20, TEXT, midleft=(x + 66, y))
+            x += w
 
     def draw_over(self, game):
         self._dim_arena()
@@ -287,8 +320,9 @@ class Renderer:
         self.text("TIME!", 64, TEXT, center=(cx, y))
         if len(game.players) == 1:
             p = game.players[0]
-            self.text(f"{p.score} target{'' if p.score == 1 else 's'} hit", 44, p.color, center=(cx, y + 70))
-            self.text(f"{p.shots} shots   {p.accuracy}% accuracy", 28, TEXT, center=(cx, y + 140))
+            self.text(points_label(p.score), 44, p.color, center=(cx, y + 70))
+            self.text(f"{p.targets} target{'' if p.targets == 1 else 's'} hit   {p.shots} shots   "
+                      f"{p.accuracy}% accuracy", 26, TEXT, center=(cx, y + 140))
         else:
             winners = game.winners()
             if len(winners) == 1:
@@ -300,8 +334,8 @@ class Renderer:
                 self.text(f"{rank}.", 26, DIM, midright=(cx - 150, y))
                 draw_shape(self.screen, p.shape, p.color, (cx - 120, y), 13)
                 self.text(p.name, 26, TEXT, midleft=(cx - 90, y))
-                self.text(f"{p.score} target{'' if p.score == 1 else 's'}", 26, p.color, midleft=(cx + 10, y))
-                self.text(f"{p.accuracy}% accuracy", 20, DIM, midleft=(cx + 140, y + 2))
+                self.text(points_label(p.score), 26, p.color, midleft=(cx + 10, y))
+                self.text(f"{p.targets} hit   {p.accuracy}%", 20, DIM, midleft=(cx + 150, y + 2))
                 y += 50
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))

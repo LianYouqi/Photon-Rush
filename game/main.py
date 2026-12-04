@@ -1,6 +1,7 @@
 """Entry point: python -m game [--players N] [--time SECONDS] [--input keyboard|hub]"""
 
 import argparse
+import runpy
 
 import pygame
 
@@ -12,6 +13,9 @@ from .audio import AudioManager
 from .effects import Effects
 from .model import Game
 from .render import Renderer
+
+# The settings F5 re-reads from config.py while the game runs.
+RELOADABLE = ("TARGET_TYPES", "TARGET_RAMP", "TARGET_RAMP_SIZE", "TARGET_RAMP_SPEED", "TARGET_MIN_RADIUS")
 
 
 def build_controller(i, source):
@@ -70,6 +74,8 @@ class App:
         phase = self.game.phase
         if key == pygame.K_m:
             self.audio.toggle_mute()
+        elif key == pygame.K_F5:
+            self.reload_target_settings()
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase != "playing":
             self.game.start()
         elif key in (pygame.K_LEFT, pygame.K_UP):
@@ -85,6 +91,30 @@ class App:
                     self.game.change_laser_width(p.idx, -1)
                 elif key == grow:
                     self.game.change_laser_width(p.idx, +1)
+
+    def reload_target_settings(self):
+        """F5: re-read the target settings from config.py and use them right away (for
+        targets that appear from now on). Only the RELOADABLE settings change. A mistake in
+        config.py is reported and the current settings are kept, so the game never crashes."""
+        try:
+            fresh = runpy.run_path(C.__file__)
+            missing = [name for name in RELOADABLE if name not in fresh]
+            if missing:
+                raise ValueError(f"config.py has no {', '.join(missing)}")
+            min_r = fresh["TARGET_MIN_RADIUS"]
+            if not isinstance(min_r, (int, float)) or isinstance(min_r, bool) or min_r <= 0:
+                raise ValueError(f"TARGET_MIN_RADIUS must be a number above 0, got {min_r!r}")
+            self.game.load_target_types(
+                fresh["TARGET_TYPES"],
+                (fresh["TARGET_RAMP"], fresh["TARGET_RAMP_SIZE"], fresh["TARGET_RAMP_SPEED"]))
+        except Exception as exc:   # includes syntax errors in config.py
+            print(f"Target settings NOT reloaded: {exc}")
+            self.renderer.notify("config.py has an error; targets unchanged (details in the terminal)", 5)
+            return
+        for name in RELOADABLE:    # so a new game (mode change, Tab) keeps them too
+            setattr(C, name, fresh[name])
+        print("Target settings reloaded from config.py")
+        self.renderer.notify("Target settings reloaded from config.py")
 
     def frame(self, dt):
         """Advance the game by dt seconds and draw it (the caller flips the display)."""

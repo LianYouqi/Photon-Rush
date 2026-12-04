@@ -1,6 +1,6 @@
 # Tabletop Laser Arena
 
-One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit across from each other. Players don't shoot each other: targets appear on screen and everyone races to hit the most of them before the timer runs out.
+One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit across from each other. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
 Right now the game runs with one shooter and keyboard controls, so it can be built and tested without the hardware. The keyboard is a stand-in: each blaster's real inputs will replace it later (see "Replacing the keyboard with the blasters").
 
@@ -24,6 +24,7 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | Enter | start / restart a round |
 | Tab | results screen: back to the menu |
 | M | mute |
+| F5 | reload target settings from `game/config.py` |
 | F11 | fullscreen |
 | Esc | quit |
 
@@ -38,26 +39,36 @@ Modes are listed in `MODES` in `game/config.py`.
 
 - **Targets:** moving bullseye targets appear, drift around the arena, blink out if
   missed, and are replaced. Everyone shoots at the same pool; whoever hits a
-  target scores it. The most targets when the timer ends wins.
+  target scores its points. The most points when the timer ends wins.
+- **Target types:** standard (red, 1 point), small and fast (yellow, 3 points) and big
+  and slow (green, 1 point), mixed at random. The menu shows each type with its points.
+  Types are defined in `TARGET_TYPES` in `game/config.py`: size, speed, lifetime, points,
+  color and how often each appears. Add a line to add a type.
+- **Difficulty ramp:** new targets get smaller and faster as the round goes on (by the
+  end: 0.7x size, 1.6x speed). Points stay the same. Set in `TARGET_RAMP*`.
+- **Changing targets while the game runs:** edit `TARGET_TYPES` or the ramp in
+  `game/config.py`, save, and press **F5**. New targets use the new settings. If the file
+  has a mistake, the game says so and keeps the old settings. From code:
+  `game.set_target_type("small", points=5)`, `game.spawn_target("big")`, `game.set_ramp(...)`.
 - **Solo (default):** one shooter and four targets. The game-over screen shows
-  targets hit, shots and accuracy.
+  points, targets hit, shots and accuracy.
 - **Two players (`--players 2`):** P1 on the bottom edge and P2 on the top edge, across
   from each other. Six targets are on screen instead of four. Players can't hurt each
   other, and lasers pass through the other blaster. If two lasers hit the same target
   in the same frame, one player is picked at random. The results screen ranks both
-  players; a tie on targets goes to whoever needed fewer shots. Built and tested on
+  players; a tie on points goes to whoever needed fewer shots. Built and tested on
   the keyboard, off by default until the second blaster exists.
 - **Lasers:** instant straight-line shots with a fire cooldown. They hit the
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
-- **Feedback:** hit bursts, "+1" popups, screen shake and flashes. Sound effects
+- **Feedback:** hit bursts in the target's color, "+points" popups, screen shake and flashes. Sound effects
   and music are wired in and play automatically once files are added to `assets/`.
 
 ## Settings
 
 Everything tunable is in [`game/config.py`](game/config.py): round length,
-fire cooldown, beam duration, aim limit, target count/size/speed,
+fire cooldown, beam duration, aim limit, target count, target types and difficulty ramp,
 the solo shooter's edge (`SOLO_EDGE`), aim guide, volumes and effects.
 
 ## Layout

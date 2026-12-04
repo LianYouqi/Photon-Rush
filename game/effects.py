@@ -1,4 +1,4 @@
-"""Visual feedback: particles, floating "+1" text, screen shake and flashes.
+"""Visual feedback: particles, floating "+N" points text, screen shake and flashes.
 Like audio, it reacts to the simulation's events; the rules never touch it.
 """
 
@@ -59,9 +59,9 @@ class Effects:
             if kind == "shot":
                 self.add_shake(C.SHAKE_SHOT)
             elif kind == "target":
-                _, idx, x, y = event
-                self.burst(x, y, C.TARGET_COLOR, 18)
-                self.popups.append(Popup(x, y - 30, "+1", game.players[idx].color))
+                _, idx, x, y, points, color = event
+                self.burst(x, y, color, min(60, 18 + 6 * max(0, points - 1)))   # bigger bursts for pricier targets
+                self.popups.append(Popup(x, y - 30, f"+{points}", game.players[idx].color))
                 self.add_shake(C.SHAKE_HIT)
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)

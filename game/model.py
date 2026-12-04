@@ -1,8 +1,13 @@
 """Game simulation. No pygame here, so it can be tested without a window.
 
 Every player shoots at the same pool of moving targets; whoever hits a target
-scores it, and the most targets when the timer ends wins. Lasers pass through
-other players' blasters.
+scores its points, and the most points when the timer ends wins. Lasers pass
+through other players' blasters.
+
+Targets come in types (config.TARGET_TYPES: size, speed, lifetime, points, color,
+and how often each appears). The game keeps its own copy of the types, so they can
+be changed while it runs (set_target_type, load_target_types, set_ramp). Changes
+apply to targets that appear afterwards; targets already on screen keep theirs.
 
 Coordinates are arena-local: (0, 0) is the arena's top-left, y grows downward.
 Angles are in degrees; positive is clockwise on screen.
@@ -41,7 +46,8 @@ class Player:
     slide: float = 0.5
     aim: float = 0.0
     cooldown: float = 0.0
-    score: int = 0     # targets hit
+    score: int = 0     # points: each target is worth its type's points
+    targets: int = 0   # targets hit
     shots: int = 0
     laser_width: float = 6.0   # px; this player's own beam width and hitbox (see Game.set_laser_width)
     pierce: bool = True        # piercing laser: goes to the wall and pops every target it touches
@@ -94,8 +100,11 @@ class Target:
     vx: float
     vy: float
     life: float
+    radius: float
+    points: int = 1
+    color: tuple = (235, 64, 52)
+    kind: str = "standard"      # its name in the game's target types
     age: float = 0.0
-    radius: float = C.TARGET_RADIUS
 
 
 @dataclass
@@ -103,7 +112,80 @@ class Pop:
     """Short burst effect left behind when a target is hit."""
     x: float
     y: float
+    radius: float = 24.0
+    color: tuple = (235, 64, 52)
     age: float = 0.0
+
+
+# ---- checking target settings ---------------------------------------------
+# Every way of changing target types goes through check_target_type, so a typo in
+# config.py or a bad value set at runtime gives a clear message instead of a crash later.
+
+TARGET_FIELDS = ("weight", "radius", "speed", "life", "points", "color")
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def check_color(color, what="color"):
+    """(R, G, B) with whole numbers 0-255 -> the same as a tuple. Raises ValueError otherwise."""
+    if (not isinstance(color, (tuple, list)) or len(color) != 3
+            or not all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 255 for c in color)):
+        raise ValueError(f"{what} must be (R, G, B) with whole numbers 0-255, got {color!r}")
+    return tuple(color)
+
+
+def _check_range(value, what, positive):
+    if (not isinstance(value, (tuple, list)) or len(value) != 2
+            or not all(_is_number(v) for v in value)):
+        raise ValueError(f"{what} must be (min, max), got {value!r}")
+    lo, hi = value
+    if lo > hi or lo < 0 or (positive and lo == 0):
+        need = "above 0" if positive else "0 or more"
+        raise ValueError(f"{what} must be (min, max) with min <= max and both {need}, got {value!r}")
+    return (float(lo), float(hi))
+
+
+def check_target_type(name, props):
+    """Check one target type's settings. Returns a clean copy; raises ValueError
+    naming the type and the setting that is wrong."""
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"a target type's name must be text, got {name!r}")
+    if not isinstance(props, dict):
+        raise ValueError(f"target type '{name}' must be a dict of settings, got {props!r}")
+    unknown = sorted(set(props) - set(TARGET_FIELDS))
+    if unknown:
+        raise ValueError(f"target type '{name}': unknown setting {', '.join(unknown)} "
+                         f"(allowed: {', '.join(TARGET_FIELDS)})")
+    missing = [f for f in TARGET_FIELDS if f not in props]
+    if missing:
+        raise ValueError(f"target type '{name}' is missing {', '.join(missing)}")
+    where = f"target type '{name}':"
+    weight, radius, points = props["weight"], props["radius"], props["points"]
+    if not _is_number(weight) or weight < 0:
+        raise ValueError(f"{where} weight must be a number, 0 or more, got {weight!r}")
+    if not _is_number(radius) or not 0 < radius <= C.TARGET_MARGIN:
+        raise ValueError(f"{where} radius must be above 0 and at most TARGET_MARGIN "
+                         f"({C.TARGET_MARGIN}), got {radius!r}")
+    if not isinstance(points, int) or isinstance(points, bool) or points < 0:
+        raise ValueError(f"{where} points must be a whole number, 0 or more, got {points!r}")
+    return {
+        "weight": float(weight),
+        "radius": float(radius),
+        "speed": _check_range(props["speed"], f"{where} speed", positive=False),
+        "life": _check_range(props["life"], f"{where} life", positive=True),
+        "points": points,
+        "color": check_color(props["color"], f"{where} color"),
+    }
+
+
+def check_ramp(on, size, speed):
+    """Check the difficulty ramp settings. Returns (on, size, speed)."""
+    for what, v in (("ramp size", size), ("ramp speed", speed)):
+        if not _is_number(v) or v <= 0:
+            raise ValueError(f"{what} must be a number above 0, got {v!r}")
+    return bool(on), float(size), float(speed)
 
 
 def _ray_exit_t(ox, oy, dx, dy):
@@ -143,11 +225,16 @@ class Game:
             self.set_laser_width(p.idx, C.LASER_WIDTHS[min(p.idx, len(C.LASER_WIDTHS) - 1)])
             self.set_pierce(p.idx, C.LASER_PIERCE[min(p.idx, len(C.LASER_PIERCE) - 1)])
             self.set_laser_color(p.idx, C.LASER_COLORS[min(p.idx, len(C.LASER_COLORS) - 1)])
+        self.target_types: dict[str, dict] = {}   # name -> settings; see load_target_types
+        self.ramp, self.ramp_size, self.ramp_speed = False, 1.0, 1.0
+        self.load_target_types()
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
         self.beams: list[Beam] = []
-        self.events: list[tuple] = []   # ("shot", idx) / ("target", idx, x, y) / ..., drained by the caller
+        # ("shot", idx) / ("target", idx, x, y, points, color) / ("round_start",) / ("round_end",),
+        # drained by the caller
+        self.events: list[tuple] = []
         self.phase = "ready"            # ready -> playing -> over
         self.time_left = float(round_seconds)
 
@@ -158,7 +245,7 @@ class Game:
 
     def start(self):
         for p in self.players:
-            p.score = p.shots = p.hit_shots = 0
+            p.score = p.targets = p.shots = p.hit_shots = 0
             p.cooldown = 0.0
         self.beams.clear()
         self.targets.clear()
@@ -169,7 +256,7 @@ class Game:
         self.events.append(("round_start",))
 
     def ranking(self):
-        """Best first; ties go to the player who needed fewer shots."""
+        """Most points first; ties go to the player who needed fewer shots."""
         return sorted(self.players, key=lambda p: (-p.score, p.shots, p.idx))
 
     def winners(self):
@@ -191,15 +278,90 @@ class Game:
         """Set ONE player's laser color: an (R, G, B) tuple with values 0-255, or None for
         the player's own color. Other players keep their own. Returns the color set."""
         if color is not None:
-            if len(color) != 3 or not all(isinstance(c, int) and 0 <= c <= 255 for c in color):
-                raise ValueError(f"laser color must be (R, G, B) with whole numbers 0-255, got {color!r}")
-            color = tuple(color)
+            color = check_color(color, "laser color")
         self.players[idx].laser_color = color
         return color
 
     def set_pierce(self, idx, on):
         """Turn piercing on or off for ONE player's laser; other players keep their own."""
         self.players[idx].pierce = bool(on)
+
+    # ---- target types ------------------------------------------------------
+    def load_target_types(self, types=None, ramp=None):
+        """Replace ALL target types and the difficulty ramp. Defaults: config.TARGET_TYPES
+        and config.TARGET_RAMP / _SIZE / _SPEED (read now, so an edited config is picked up).
+        `ramp` is (on, size, speed). Everything is checked first: on an error, a ValueError
+        explains it and nothing changes."""
+        types = C.TARGET_TYPES if types is None else types
+        if ramp is None:
+            ramp = (C.TARGET_RAMP, C.TARGET_RAMP_SIZE, C.TARGET_RAMP_SPEED)
+        if not isinstance(types, dict) or not types:
+            raise ValueError("target types must be a dict with at least one type")
+        checked = {name: check_target_type(name, props) for name, props in types.items()}
+        ramp = check_ramp(*ramp)
+        self.target_types = checked
+        self.ramp, self.ramp_size, self.ramp_speed = ramp
+
+    def set_target_type(self, name, **settings):
+        """Change one target type, or add a new one, while the game runs. Only the settings
+        given change, e.g. set_target_type("small", points=5, speed=(100, 180)). A new type
+        needs all of: weight, radius, speed, life, points, color. Set weight=0 to stop a
+        type appearing. Applies to targets that appear from now on. Returns its settings."""
+        merged = {**self.target_types.get(name, {}), **settings}
+        self.target_types[name] = check_target_type(name, merged)
+        return dict(self.target_types[name])
+
+    def set_ramp(self, on=None, size=None, speed=None):
+        """Change the difficulty ramp; anything left as None keeps its current value."""
+        self.ramp, self.ramp_size, self.ramp_speed = check_ramp(
+            self.ramp if on is None else on,
+            self.ramp_size if size is None else size,
+            self.ramp_speed if speed is None else speed)
+
+    @property
+    def round_progress(self):
+        """0.0 when the round starts, 1.0 when the timer runs out."""
+        if self.round_seconds <= 0:
+            return 1.0
+        return min(1.0, max(0.0, 1.0 - self.time_left / self.round_seconds))
+
+    def ramp_multipliers(self):
+        """(size, speed) multipliers for a target that appears now."""
+        if not self.ramp:
+            return 1.0, 1.0
+        f = self.round_progress
+        return 1.0 + (self.ramp_size - 1.0) * f, 1.0 + (self.ramp_speed - 1.0) * f
+
+    def pick_target_type(self):
+        """A random type name, chosen by weight; None if every weight is 0."""
+        names = [n for n, t in self.target_types.items() if t["weight"] > 0]
+        if not names:
+            return None
+        return self.rng.choices(names, weights=[self.target_types[n]["weight"] for n in names])[0]
+
+    def spawn_target(self, kind=None):
+        """Add a target now: of type `kind`, or a random one picked by weight.
+        Returns the new Target, or None when no type has a weight above 0."""
+        if kind is None:
+            kind = self.pick_target_type()
+            if kind is None:
+                return None
+        elif kind not in self.target_types:
+            raise ValueError(f"unknown target type {kind!r}; the types are: {', '.join(self.target_types)}")
+        tt = self.target_types[kind]
+        size_x, speed_x = self.ramp_multipliers()
+        radius = max(min(C.TARGET_MIN_RADIUS, tt["radius"]), tt["radius"] * size_x)
+        lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
+        for _ in range(30):  # keep new targets from overlapping existing ones
+            x, y = self.rng.uniform(lo, hi), self.rng.uniform(lo, hi)
+            if all(math.hypot(x - t.x, y - t.y) > 1.5 * (radius + t.radius) for t in self.targets):
+                break
+        speed = self.rng.uniform(*tt["speed"]) * speed_x
+        angle = self.rng.uniform(0, 2 * math.pi)
+        target = Target(x, y, speed * math.cos(angle), speed * math.sin(angle),
+                        self.rng.uniform(*tt["life"]), radius, tt["points"], tt["color"], kind)
+        self.targets.append(target)
+        return target
 
     def _trace(self, p):
         """Work out which targets p's laser would hit and where the beam ends.
@@ -238,17 +400,6 @@ class Game:
         """The targets p's laser would pop if it fired right now."""
         return self._trace(p)[0]
 
-    def _spawn_target(self):
-        lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
-        for _ in range(30):  # keep new targets from overlapping existing ones
-            x, y = self.rng.uniform(lo, hi), self.rng.uniform(lo, hi)
-            if all(math.hypot(x - t.x, y - t.y) > 3 * C.TARGET_RADIUS for t in self.targets):
-                break
-        speed = self.rng.uniform(*C.TARGET_SPEED)
-        angle = self.rng.uniform(0, 2 * math.pi)
-        self.targets.append(Target(x, y, speed * math.cos(angle), speed * math.sin(angle),
-                                   self.rng.uniform(*C.TARGET_LIFE)))
-
     def _update_targets(self, dt):
         lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
         for t in self.targets:
@@ -265,7 +416,7 @@ class Game:
         if len(self.targets) < self.target_count:
             self.spawn_timer -= dt
             if self.spawn_timer <= 0:
-                self._spawn_target()
+                self.spawn_target()
                 self.spawn_timer = C.TARGET_SPAWN_DELAY
 
     def update(self, dt, states: list[ControllerState]):
@@ -315,6 +466,7 @@ class Game:
         for target, shooters in claims.values():
             winner = self.rng.choice(shooters)
             self.targets.remove(target)
-            self.pops.append(Pop(target.x, target.y))
-            winner.score += 1
-            self.events.append(("target", winner.idx, target.x, target.y))
+            self.pops.append(Pop(target.x, target.y, target.radius, target.color))
+            winner.score += target.points
+            winner.targets += 1
+            self.events.append(("target", winner.idx, target.x, target.y, target.points, target.color))
