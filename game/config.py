@@ -17,6 +17,24 @@ ROUND_SECONDS = 90
 FIRE_COOLDOWN = 0.35
 BEAM_SECONDS = 0.15            # how long a laser stays on screen
 
+# Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
+# also hits targets it only passes near. Each player has their own size.
+LASER_WIDTHS = [6, 6]          # starting width for P1, P2
+LASER_WIDTH_MIN = 2
+LASER_WIDTH_MAX = 100
+LASER_WIDTH_STEP = 4           # change per key press
+LASER_SIZE_KEYS = True         # testing: 1 / 2 shrink / grow P1's laser, 9 / 0 shrink / grow P2's
+
+# Piercing: a piercing laser goes through targets to the wall and pops EVERY target
+# its beam touches (wider beam = more targets). Off: it stops at the first target.
+# Per player, like the width.
+LASER_PIERCE = [True, True]    # P1, P2
+
+# Laser color per player: None = the player's own color (blue for P1, orange for P2),
+# or an (R, G, B) tuple with each value 0-255, e.g. (0, 255, 120) for green.
+# Only the beam and its aim guide change; the blaster and score card keep the player's color.
+LASER_COLORS = [(255,255,255), (255,255,255)]    # P1, P2
+
 # Blasters
 BODY_RADIUS = 22
 AIM_LIMIT = 75                 # degrees either side of straight-inward

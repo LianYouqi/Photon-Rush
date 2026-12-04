@@ -4,7 +4,7 @@ import math
 
 import pygame
 
-from input.controller import KEYMAPS
+from input.controller import KEYMAPS, LASER_KEYS
 
 from . import config as C
 from .model import Game, Player
@@ -159,7 +159,7 @@ class Renderer:
             return
         ux, uy = (x1 - x0) / length, (y1 - y0) / length
         period = C.AIM_DASH + C.AIM_GAP
-        color = lerp(BG, p.color, 0.7)
+        color = lerp(BG, p.beam_color, 0.7)
         s = muzzle - period + (self.t * C.AIM_GUIDE_SPEED) % period   # marching dashes
         while s < length:
             a, b = max(s, muzzle), min(s + C.AIM_DASH, length)
@@ -168,9 +168,15 @@ class Renderer:
                                  self.to_screen(x0 + ux * a, y0 + uy * a),
                                  self.to_screen(x0 + ux * b, y0 + uy * b), 3)
             s += period
-        # Small ring where the beam would end; white when it would score a hit.
-        pygame.draw.circle(self.screen, TEXT if will_hit else color,
-                           self.to_screen(x1, y1), 8 if will_hit else 5, 2)
+        if p.pierce:
+            # A piercing shot runs to the wall: ring every target it would pop instead.
+            for tg in game.aim_hits(p):
+                pygame.draw.circle(self.screen, TEXT, self.to_screen(tg.x, tg.y), int(tg.radius) + 5, 2)
+            pygame.draw.circle(self.screen, color, self.to_screen(x1, y1), max(5, round(p.laser_width / 2)), 2)
+        else:
+            # Ring where the beam would end, as wide as this player's laser; white when it would hit.
+            ring = max(8 if will_hit else 5, round(p.laser_width / 2))
+            pygame.draw.circle(self.screen, TEXT if will_hit else color, self.to_screen(x1, y1), ring, 2)
 
     def draw_target(self, tg):
         remaining = tg.life - tg.age
@@ -198,12 +204,13 @@ class Renderer:
     def draw_beam(self, b):
         f = 1.0 - b.age / C.BEAM_SECONDS
         p0, p1 = self.to_screen(b.x0, b.y0), self.to_screen(b.x1, b.y1)
-        pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * f), p0, p1, 14)
-        pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, p1, 6)
-        pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), f), p0, p1, 2)
-        if b.hit:
+        w = max(1, round(b.width))                  # the beam itself = its hitbox width
+        pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * f), p0, p1, w + 8)   # glow
+        pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, p1, w)        # beam
+        pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), f), p0, p1, max(2, w // 3))  # hot core
+        if b.hit and not b.pierce:   # a piercing beam ends at the wall; its pops mark the hits
             pygame.draw.circle(self.screen, lerp(BG, lighten(b.color), f), p1,
-                               int(14 + 22 * (1 - f)), 3)
+                               int(w / 2 + 14 + 22 * (1 - f)), 3)
 
     def draw_blaster(self, p: Player):
         pos = self.to_screen(*p.pos)
@@ -229,7 +236,9 @@ class Renderer:
             if n > 1 and lead > 0 and p.score == lead:
                 pygame.draw.rect(self.screen, p.color, card, 3, border_radius=12)
             draw_shape(self.screen, p.shape, p.color, (card.x + 30, card.centery), 13)
-            self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery))
+            self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery - 9))
+            self.text(f"laser {p.laser_width:g}px{'  pierce' if p.pierce else ''}", 15, DIM,
+                      midleft=(card.x + 56, card.centery + 13))
             self.text(str(p.score), 34, p.color, midright=(card.right - 18, card.centery))
             x += w + gap
 
@@ -265,6 +274,9 @@ class Renderer:
             self.text(p.name, 22, p.color, midleft=(cx - 300, y))
             self.text(KEYMAPS[p.idx].label, 20, TEXT, midleft=(cx - 240, y))
             y += 44
+        if C.LASER_SIZE_KEYS:
+            keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, LASER_KEYS))
+            self.text(f"Laser size (shrink / grow)   {keys}", 18, DIM, center=(cx, y + 6))
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to start", 34, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 110))
 

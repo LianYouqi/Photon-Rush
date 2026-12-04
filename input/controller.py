@@ -44,6 +44,13 @@ KEYMAPS = [
            "J / L slide    U / O aim    K fire"),
 ]
 
+# Testing keys for each player's laser size, in player order: (shrink, grow, label).
+# Active when config.LASER_SIZE_KEYS is True; they work with the keyboard or the blasters.
+LASER_KEYS = [
+    (pygame.K_1, pygame.K_2, "1 / 2"),
+    (pygame.K_9, pygame.K_0, "9 / 0"),
+]
+
 
 class KeyboardController(Controller):
     """Keyboard stand-in for a blaster. Keys move the slide/aim at a fixed
