@@ -40,7 +40,7 @@ def draw_bullseye(surf, color, center, r):
 
 
 def points_label(n):
-    return f"{n} point{'' if n == 1 else 's'}"
+    return f"{n:,} point{'' if n == 1 else 's'}"   # 14800 -> "14,800 points"
 
 
 def draw_shape(surf, shape, color, center, r, facing=0.0, outline=True, width=0):
@@ -246,7 +246,7 @@ class Renderer:
 
     def draw_scores(self, game):
         n = len(game.players)
-        w, h, gap = 250, 56, 18
+        w, h, gap = 340, 56, 18
         x = (C.WINDOW_W - (n * w + (n - 1) * gap)) // 2
         y = C.ARENA_Y + C.ARENA + 18
         lead = max(p.score for p in game.players)
@@ -264,7 +264,7 @@ class Renderer:
                 self.text(f"x{p.multiplier}", 17, BG, center=badge.center)
             self.text(f"laser {p.laser_width:g}px{'  pierce' if p.pierce else ''}", 15, DIM,
                       midleft=(card.x + 56, card.centery + 13))
-            self.text(str(p.score), 34, p.color, midright=(card.right - 18, card.centery))
+            self.text(f"{p.score:,}", 34, p.color, midright=(card.right - 18, card.centery))
             x += w + gap
 
     # ---- overlays ------------------------------------------------------
@@ -311,7 +311,7 @@ class Renderer:
         types = [t for t in game.target_types.values() if t["weight"] > 0]
         if not types:
             return
-        w = 175
+        w = 200
         x = cx - len(types) * w // 2
         for t in types:
             draw_bullseye(self.screen, t["color"], (x + 30, y), max(6, min(24, t["radius"] * 0.6)))
@@ -338,10 +338,10 @@ class Renderer:
                 self.text("It's a tie: " + ", ".join(p.name for p in winners), 36, TEXT, center=(cx, y + 65))
             y += 150
             for rank, p in enumerate(game.ranking(), 1):
-                self.text(f"{rank}.", 26, DIM, midright=(cx - 210, y))
-                draw_shape(self.screen, p.shape, p.color, (cx - 180, y), 13)
-                self.text(p.name, 26, TEXT, midleft=(cx - 150, y))
-                self.text(points_label(p.score), 26, p.color, midleft=(cx - 70, y))
+                self.text(f"{rank}.", 26, DIM, midright=(cx - 240, y))
+                draw_shape(self.screen, p.shape, p.color, (cx - 210, y), 13)
+                self.text(p.name, 26, TEXT, midleft=(cx - 180, y))
+                self.text(points_label(p.score), 26, p.color, midleft=(cx - 100, y))
                 streak = f"   best streak {p.best_streak}" if C.STREAK else ""
                 self.text(f"{p.targets} hit   {p.accuracy}%{streak}", 20, DIM, midleft=(cx + 100, y + 2))
                 y += 50

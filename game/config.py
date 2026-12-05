@@ -81,14 +81,14 @@ TARGET_SPAWN_DELAY = 0.35      # pause before a replacement appears
 #   radius  size in px; this is also its hitbox (at most TARGET_MARGIN)
 #   speed   (min, max) px/s; each target gets a random speed in this range
 #   life    (min, max) seconds before an unhit target vanishes
-#   points  score for hitting it
+#   points  score for hitting it; keep these multiples of 100 so every score is too
 #   color   (R, G, B) of its rings, each value 0-255
 # While the game runs: press F5 to reload these (and the ramp below) from this file,
 # or call Game.set_target_type(...) from code. Changes apply to targets that appear afterwards.
 TARGET_TYPES = {
-    "standard": dict(weight=6, radius=24, speed=(30, 80),   life=(5.0, 8.0),  points=1, color=(235, 64, 52)),
-    "small":    dict(weight=2, radius=14, speed=(80, 140),  life=(3.5, 5.0),  points=3, color=(255, 196, 0)),
-    "big":      dict(weight=2, radius=40, speed=(15, 35),   life=(7.0, 10.0), points=1, color=(70, 190, 120)),
+    "standard": dict(weight=6, radius=24, speed=(30, 80),   life=(5.0, 8.0),  points=100, color=(235, 64, 52)),
+    "small":    dict(weight=2, radius=14, speed=(80, 140),  life=(3.5, 5.0),  points=300, color=(255, 196, 0)),
+    "big":      dict(weight=2, radius=40, speed=(15, 35),   life=(7.0, 10.0), points=100, color=(70, 190, 120)),
 }
 
 # Difficulty ramp: new targets get smaller and faster as the round goes on, reaching

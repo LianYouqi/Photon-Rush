@@ -60,8 +60,8 @@ class Effects:
                 self.add_shake(C.SHAKE_SHOT)
             elif kind == "target":
                 _, idx, x, y, points, color = event
-                self.burst(x, y, color, min(60, 18 + 6 * max(0, points - 1)))   # bigger bursts for pricier targets
-                self.popups.append(Popup(x, y - 30, f"+{points}", game.players[idx].color))
+                self.burst(x, y, color, min(60, 18 + 6 * max(0, points // 100 - 1)))   # bigger bursts for pricier hits
+                self.popups.append(Popup(x, y - 30, f"+{points:,}", game.players[idx].color))
                 self.add_shake(C.SHAKE_HIT)
             elif kind == "streak_up":
                 _, idx, mult = event

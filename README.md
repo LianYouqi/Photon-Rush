@@ -40,8 +40,8 @@ Modes are listed in `MODES` in `game/config.py`.
 - **Targets:** moving bullseye targets appear, drift around the arena, blink out if
   missed, and are replaced. Everyone shoots at the same pool; whoever hits a
   target scores its points. The most points when the timer ends wins.
-- **Target types:** standard (red, 1 point), small and fast (yellow, 3 points) and big
-  and slow (green, 1 point), mixed at random. The menu shows each type with its points.
+- **Target types:** standard (red, 100 points), small and fast (yellow, 300 points) and big
+  and slow (green, 100 points), mixed at random. The menu shows each type with its points.
   Types are defined in `TARGET_TYPES` in `game/config.py`: size, speed, lifetime, points,
   color and how often each appears. Add a line to add a type.
 - **Streak multiplier:** shots that hit in a row raise your multiplier (x2 after 3 hits,
@@ -54,7 +54,7 @@ Modes are listed in `MODES` in `game/config.py`.
 - **Changing targets while the game runs:** edit `TARGET_TYPES` or the ramp in
   `game/config.py`, save, and press **F5**. New targets use the new settings. If the file
   has a mistake, the game says so and keeps the old settings. From code:
-  `game.set_target_type("small", points=5)`, `game.spawn_target("big")`, `game.set_ramp(...)`.
+  `game.set_target_type("small", points=500)`, `game.spawn_target("big")`, `game.set_ramp(...)`.
 - **Solo (default):** one shooter and four targets. The game-over screen shows
   points, targets hit, shots and accuracy.
 - **Two players (`--players 2`):** P1 on the bottom edge and P2 on the top edge, across
