@@ -2,7 +2,7 @@
 # downloads and starts this automatically when the game connects, so you do not
 # need to flash it by hand.
 #
-# Ports: A = slide motor, B = turn motor, C = force sensor.
+# Ports: B = slide motor, F = turn motor, D = force sensor.
 #
 # START POSE: the angles are zeroed when the program starts, so put the blaster
 # at the HOME end of its track, aimed straight ahead, before launching the game.

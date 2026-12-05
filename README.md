@@ -115,11 +115,11 @@ Written and tested against a simulated hub only; **not yet tried on real hardwar
 1. **Pybricks firmware on the hub.** Open [code.pybricks.com](https://code.pybricks.com)
    in Chrome or Edge, connect the hub by USB and follow "Install Pybricks firmware".
    (This replaces the stock LEGO firmware; the LEGO app can restore it.)
-2. **Wiring:** slide motor on port **A**, turn motor on **B**, force sensor on **C**
+2. **Wiring:** slide motor on port **B**, turn motor on **F**, force sensor on **D**
    (change them at the top of `hub/blaster_hub.py`).
 3. **Hub name:** a new hub is called "Pybricks Hub". With several hubs, give each its
    own name in Pybricks Code, and list them in player order in `HUB_NAMES`
-   (`game/config.py`).
+   (`game/config.py`). Currently: `["Woodpecker", "Panda"]` (P1, P2).
 4. **Close Pybricks Code** (or disconnect it). A hub can only talk to one app at once.
 5. **Home pose:** the hub zeroes its angles when the program starts, so start with the
    blaster at the HOME end of its track (screen-left for a top/bottom edge, screen-top
@@ -128,8 +128,9 @@ Written and tested against a simulated hub only; **not yet tried on real hardwar
    shows raw readings, the mapped game values and the readings per second.
 7. **Calibrate (once per blaster):** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py`
    walks through slide end, turn direction and fire threshold, and saves
-   `calibration.json` (not committed; it belongs to your hardware). For player 2 (top
-   edge) add `--name "<its hub name>" --edge top`.
+   `calibration.json` (not committed; it belongs to your hardware). With no options it
+   calibrates P1's hub (the first name in `HUB_NAMES`). For player 2 (top edge):
+   `--name "Panda" --edge top`.
 8. **Play:** `.\.venv\Scripts\python.exe -m game --input hub`
 
 The game downloads and starts `hub/blaster_hub.py` itself and stops it when you quit.
