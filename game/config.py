@@ -17,6 +17,14 @@ ROUND_SECONDS = 90
 FIRE_COOLDOWN = 0.35
 BEAM_SECONDS = 0.15            # how long a laser stays on screen
 
+# Streak multiplier: shots that hit in a row raise your multiplier, and every target
+# you hit scores its points x your multiplier. A shot that hits nothing resets it to x1,
+# so careful aim beats holding the trigger down.
+# With STREAK_STEP = 3: hits 1-2 score x1, hits 3-5 x2, hits 6-8 x3, and so on.
+STREAK = True                  # False = no multiplier, every target scores its plain points
+STREAK_STEP = 3                # hits in a row needed for each +1 to the multiplier
+STREAK_MAX = 4                 # the multiplier never goes above this
+
 # Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
 # also hits targets it only passes near. Each player has their own size.
 LASER_WIDTHS = [6, 6]          # starting width for P1, P2

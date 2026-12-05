@@ -53,6 +53,8 @@ class Player:
     pierce: bool = True        # piercing laser: goes to the wall and pops every target it touches
     laser_color: tuple | None = None   # (R, G, B) for the beam, or None for the player's own color
     hit_shots: int = 0         # shots that touched at least one target
+    streak: int = 0            # shots in a row that hit something; a miss resets it
+    best_streak: int = 0       # longest streak this round
 
     @property
     def pos(self):
@@ -77,6 +79,13 @@ class Player:
         """Percent of shots that touched at least one target (0 if nothing fired yet).
         A piercing shot that pops several targets still counts as one hit shot."""
         return round(100 * self.hit_shots / self.shots) if self.shots else 0
+
+    @property
+    def multiplier(self):
+        """What each target hit is worth right now: x1, then +1 every STREAK_STEP hits in a row."""
+        if not C.STREAK:
+            return 1
+        return min(C.STREAK_MAX, 1 + self.streak // C.STREAK_STEP)
 
 
 @dataclass
@@ -232,7 +241,8 @@ class Game:
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
         self.beams: list[Beam] = []
-        # ("shot", idx) / ("target", idx, x, y, points, color) / ("round_start",) / ("round_end",),
+        # ("shot", idx) / ("target", idx, x, y, points scored, color) / ("streak_up", idx, multiplier)
+        # / ("streak_lost", idx, multiplier it had) / ("round_start",) / ("round_end",),
         # drained by the caller
         self.events: list[tuple] = []
         self.phase = "ready"            # ready -> playing -> over
@@ -245,7 +255,7 @@ class Game:
 
     def start(self):
         for p in self.players:
-            p.score = p.targets = p.shots = p.hit_shots = 0
+            p.score = p.targets = p.shots = p.hit_shots = p.streak = p.best_streak = 0
             p.cooldown = 0.0
         self.beams.clear()
         self.targets.clear()
@@ -460,6 +470,17 @@ class Game:
             self.events.append(("shot", p.idx))
             if hits:
                 p.hit_shots += 1
+                # The streak counts shots, not targets: a piercing shot through three
+                # targets is +1, and all three score at the new multiplier.
+                level = p.multiplier
+                p.streak += 1
+                p.best_streak = max(p.best_streak, p.streak)
+                if p.multiplier > level:
+                    self.events.append(("streak_up", p.idx, p.multiplier))
+            elif p.streak:
+                if p.multiplier > 1:
+                    self.events.append(("streak_lost", p.idx, p.multiplier))
+                p.streak = 0
             for target in hits:
                 claims.setdefault(id(target), (target, []))[1].append(p)
 
@@ -467,6 +488,7 @@ class Game:
             winner = self.rng.choice(shooters)
             self.targets.remove(target)
             self.pops.append(Pop(target.x, target.y, target.radius, target.color))
-            winner.score += target.points
+            points = target.points * winner.multiplier
+            winner.score += points
             winner.targets += 1
-            self.events.append(("target", winner.idx, target.x, target.y, target.points, target.color))
+            self.events.append(("target", winner.idx, target.x, target.y, points, target.color))

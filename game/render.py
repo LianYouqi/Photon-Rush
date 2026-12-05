@@ -256,7 +256,12 @@ class Renderer:
             if n > 1 and lead > 0 and p.score == lead:
                 pygame.draw.rect(self.screen, p.color, card, 3, border_radius=12)
             draw_shape(self.screen, p.shape, p.color, (card.x + 30, card.centery), 13)
-            self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery - 9))
+            name = self.text(p.name, 22, TEXT, midleft=(card.x + 56, card.centery - 9))
+            if game.phase == "playing" and p.multiplier > 1:   # streak badge next to the name, e.g. "x3"
+                badge = pygame.Rect(0, 0, 44, 22)
+                badge.midleft = (name.right + 10, name.centery)
+                pygame.draw.rect(self.screen, p.color, badge, border_radius=11)
+                self.text(f"x{p.multiplier}", 17, BG, center=badge.center)
             self.text(f"laser {p.laser_width:g}px{'  pierce' if p.pierce else ''}", 15, DIM,
                       midleft=(card.x + 56, card.centery + 13))
             self.text(str(p.score), 34, p.color, midright=(card.right - 18, card.centery))
@@ -323,6 +328,8 @@ class Renderer:
             self.text(points_label(p.score), 44, p.color, center=(cx, y + 70))
             self.text(f"{p.targets} target{'' if p.targets == 1 else 's'} hit   {p.shots} shots   "
                       f"{p.accuracy}% accuracy", 26, TEXT, center=(cx, y + 140))
+            if C.STREAK:
+                self.text(f"Best streak: {p.best_streak} hits in a row", 24, DIM, center=(cx, y + 185))
         else:
             winners = game.winners()
             if len(winners) == 1:
@@ -331,11 +338,12 @@ class Renderer:
                 self.text("It's a tie: " + ", ".join(p.name for p in winners), 36, TEXT, center=(cx, y + 65))
             y += 150
             for rank, p in enumerate(game.ranking(), 1):
-                self.text(f"{rank}.", 26, DIM, midright=(cx - 150, y))
-                draw_shape(self.screen, p.shape, p.color, (cx - 120, y), 13)
-                self.text(p.name, 26, TEXT, midleft=(cx - 90, y))
-                self.text(points_label(p.score), 26, p.color, midleft=(cx + 10, y))
-                self.text(f"{p.targets} hit   {p.accuracy}%", 20, DIM, midleft=(cx + 150, y + 2))
+                self.text(f"{rank}.", 26, DIM, midright=(cx - 210, y))
+                draw_shape(self.screen, p.shape, p.color, (cx - 180, y), 13)
+                self.text(p.name, 26, TEXT, midleft=(cx - 150, y))
+                self.text(points_label(p.score), 26, p.color, midleft=(cx - 70, y))
+                streak = f"   best streak {p.best_streak}" if C.STREAK else ""
+                self.text(f"{p.targets} hit   {p.accuracy}%{streak}", 20, DIM, midleft=(cx + 100, y + 2))
                 y += 50
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))

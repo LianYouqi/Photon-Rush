@@ -63,8 +63,25 @@ class Effects:
                 self.burst(x, y, color, min(60, 18 + 6 * max(0, points - 1)))   # bigger bursts for pricier targets
                 self.popups.append(Popup(x, y - 30, f"+{points}", game.players[idx].color))
                 self.add_shake(C.SHAKE_HIT)
+            elif kind == "streak_up":
+                _, idx, mult = event
+                p = game.players[idx]
+                x, y = self._near_blaster(p)
+                self.popups.append(Popup(x, y, f"x{mult} STREAK!", p.color, life=1.2))
+            elif kind == "streak_lost":
+                _, idx, mult = event
+                x, y = self._near_blaster(game.players[idx])
+                self.popups.append(Popup(x, y, f"x{mult} lost", (130, 140, 165), life=0.9))
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)
+
+    @staticmethod
+    def _near_blaster(p):
+        """A spot just inside the arena in front of player p, for their streak messages."""
+        x, y = p.pos
+        cx = cy = C.ARENA / 2
+        d = math.hypot(cx - x, cy - y) or 1.0
+        return x + (cx - x) / d * 90, y + (cy - y) / d * 90
 
     def burst(self, x, y, color, count):
         for _ in range(count):
