@@ -124,7 +124,7 @@ Written and tested against a simulated hub only; **not yet tried on real hardwar
    (change them at the top of `hub/blaster_hub.py`).
 3. **Hub name:** a new hub is called "Pybricks Hub". With several hubs, give each its
    own name in Pybricks Code, and list them in player order in `HUB_NAMES`
-   (`game/config.py`). Currently: `["Woodpecker", "Panda"]` (P1, P2).
+   (`game/config.py`). Currently: `["Buffalo", "Panda"]` (P1, P2).
 4. **Close Pybricks Code** (or disconnect it). A hub can only talk to one app at once.
 5. **Home pose:** the hub zeroes its angles when the program starts, so start with the
    blaster at the HOME end of its track (screen-left for a top/bottom edge, screen-top
