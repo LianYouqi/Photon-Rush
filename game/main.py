@@ -26,7 +26,7 @@ def build_controller(i, source):
         if not found:
             print(f"No calibration saved for hub '{name}', using defaults. "
                   f"Run: python tools/calibrate_blaster.py --name \"{name}\"")
-        return HubController(name, calibration)
+        return HubController(name, calibration, aim_limit=C.AIM_LIMIT, overtravel=C.OVERTRAVEL_ALLOWANCE)
     if source == "hub":
         print(f"No hub configured for P{i + 1} (see HUB_NAMES in game/config.py); using the keyboard.")
     return KeyboardController(KEYMAPS[i], C.AIM_LIMIT)

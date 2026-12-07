@@ -8,6 +8,7 @@ using a Calibration, exactly like KeyboardController does for keys.
 
 import asyncio
 import json
+import math
 import threading
 import time
 from collections import deque
@@ -35,11 +36,72 @@ class Calibration:
     aim_scale: float = 1.0       # game degrees per motor degree (change if the turn is geared)
     fire_threshold: int = 20     # force in tenths of a newton that counts as a press
 
-    def to_state(self, slide_raw, turn_raw, force_raw) -> ControllerState:
+    def normalize(self, slide_raw, turn_raw):
+        """(slide, aim) with NO limits applied: slide is 0 at home and 1 at the far end, but goes
+        below 0 or above 1 if the blaster is pushed past an end; aim is in game degrees."""
         span = self.slide_end - self.slide_zero
         slide = 0.5 if span == 0 else (slide_raw - self.slide_zero) / span
         aim = (turn_raw - self.aim_zero) * self.aim_sign * self.aim_scale
+        return slide, aim
+
+    def to_state(self, slide_raw, turn_raw, force_raw) -> ControllerState:
+        """The plain mapping: anything past an end is clamped (see TravelTracker for why
+        the game itself does not use this)."""
+        slide, aim = self.normalize(slide_raw, turn_raw)
         return ControllerState(min(1.0, max(0.0, slide)), aim, force_raw >= self.fire_threshold)
+
+
+# ---- overtravel ---------------------------------------------------------
+
+KNEE = 0.5   # the inner half of each axis stays exactly 1:1; overtravel is absorbed in the outer half
+
+
+def _squeeze(u, lo, hi):
+    """Map one axis onto -1..1. `u` is the blaster's position (-1..1 inside its calibrated range);
+    `lo` <= -1 and `hi` >= 1 are the furthest it has actually been. Positions within KNEE of the
+    centre pass through unchanged; the rest is compressed so the furthest position lands exactly
+    on +-1. There is never a flat spot at either end."""
+    u = min(hi, max(lo, u))
+    reach = hi if u >= 0 else -lo
+    m = abs(u)
+    if m > KNEE:
+        m = KNEE + (m - KNEE) * (1.0 - KNEE) / (reach - KNEE)
+    return math.copysign(m, u)
+
+
+class TravelTracker:
+    """Fixes the overtravel dead zone ("windup").
+
+    A blaster can be pushed past the end of its slide, or turned past the aim limit. If the
+    game just clamps there, the blaster's real position keeps going while the display stays
+    stuck, so you have to come all the way back before anything moves. This remembers the
+    furthest each end has really been and treats that as the limit, so moving back responds
+    immediately. `allowance` caps how far past the calibrated range it will learn (as a
+    fraction of half the range), so one bump or glitch cannot distort the whole mapping;
+    0 turns this off. Call reset() when the hub restarts, because its angles re-zero.
+    """
+
+    def __init__(self, aim_limit=75.0, allowance=0.5):
+        self.aim_limit = float(aim_limit)
+        self.allowance = max(0.0, float(allowance))
+        self.reset()
+
+    def reset(self):
+        self.slide_lo = self.aim_lo = -1.0
+        self.slide_hi = self.aim_hi = 1.0
+
+    def _widen(self, lo, hi, u):
+        cap = 1.0 + self.allowance
+        return max(-cap, min(lo, u)), min(cap, max(hi, u))
+
+    def update(self, slide, aim):
+        """From Calibration.normalize()'s unclamped (slide, aim) to the (slide 0..1, aim degrees)
+        the game should see."""
+        s, a = 2.0 * slide - 1.0, aim / self.aim_limit
+        self.slide_lo, self.slide_hi = self._widen(self.slide_lo, self.slide_hi, s)
+        self.aim_lo, self.aim_hi = self._widen(self.aim_lo, self.aim_hi, a)
+        return ((_squeeze(s, self.slide_lo, self.slide_hi) + 1.0) / 2.0,
+                _squeeze(a, self.aim_lo, self.aim_hi) * self.aim_limit)
 
 
 def load_calibration(hub_name, path=CALIBRATION_FILE):
@@ -60,7 +122,12 @@ def save_calibration(hub_name, calibration, path=CALIBRATION_FILE):
         data = json.loads(path.read_text())
     except (OSError, ValueError):
         data = {}
-    data[hub_name] = asdict(calibration)
+    # Keep anything else written by hand in this hub's entry (e.g. a "note"), so
+    # recalibrating a blaster never erases it. load_calibration ignores unknown keys.
+    old = data.get(hub_name)
+    names = {f.name for f in fields(Calibration)}
+    notes = {k: v for k, v in old.items() if k not in names} if isinstance(old, dict) else {}
+    data[hub_name] = {**notes, **asdict(calibration)}
     path.write_text(json.dumps(data, indent=2))
 
 
@@ -127,6 +194,7 @@ class HubLink:
         self.program = program
         self.latest = None            # (slide, turn, force, perf_counter) of newest reading
         self.connected = False
+        self.sessions = 0             # how many times the program has been (re)started on the hub
         self.status = "starting"
         self._connect = connect
         self._is_connected = is_connected
@@ -188,6 +256,7 @@ class HubLink:
         try:
             self.status = "starting program on hub"
             await hub.run(str(self.program), wait=False, print_output=False, line_handler=False)
+            self.sessions += 1
             self.connected = True
             self.status = "connected"
             print(f"[{self.name}] connected")
@@ -205,10 +274,12 @@ class HubLink:
 
 
 class HubController(Controller):
-    def __init__(self, name, calibration=None, link=None):
+    def __init__(self, name, calibration=None, link=None, aim_limit=75.0, overtravel=0.5):
         self.name = name
         self.calibration = calibration or Calibration()
         self.link = link or HubLink(name)
+        self.travel = TravelTracker(aim_limit, overtravel)
+        self._session = getattr(self.link, "sessions", 0)
 
     @property
     def connected(self):
@@ -218,8 +289,13 @@ class HubController(Controller):
         latest = self.link.latest
         if latest is None:
             return ControllerState()            # no data yet: centered, not firing
-        slide, turn, force, t = latest
-        state = self.calibration.to_state(slide, turn, force)
+        slide_raw, turn_raw, force, t = latest
+        session = getattr(self.link, "sessions", 0)
+        if session != self._session:            # the hub restarted: its angles re-zeroed
+            self._session = session
+            self.travel.reset()
+        slide, aim = self.travel.update(*self.calibration.normalize(slide_raw, turn_raw))
+        state = ControllerState(slide, aim, force >= self.calibration.fire_threshold)
         if time.perf_counter() - t > STALE_SECONDS:
             state.fire = False                  # hub went quiet: hold position, never fire
         return state

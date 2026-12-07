@@ -110,6 +110,13 @@ controller; `model.py`, `render.py`, `audio.py` and `effects.py` are untouched.
 - `tools/calibrate_blaster.py`: calibration and a live monitor.
 - `game/main.py`: `--input keyboard|hub` picks the controllers.
 
+Overtravel: a blaster can be pushed past the end of its slide or turned past the aim limit.
+Plainly clamping there would leave the display stuck until you moved all the way back (a
+"dead zone", or windup). Instead the controller learns how far each end really reaches
+(up to `OVERTRAVEL_ALLOWANCE` in `game/config.py`) and uses that as the limit, so moving back
+responds immediately. The middle of each axis stays exactly 1:1, and what it learned is
+forgotten whenever the hub reconnects. Set the allowance to 0 to turn it off.
+
 Differences from the keyboard: blasters report absolute positions (the keyboard
 moves at a fixed speed), and the force sensor needs a threshold.
 

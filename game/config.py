@@ -104,6 +104,14 @@ POP_SECONDS = 0.35             # length of the hit burst effect
 # "Pybricks Hub"; give each hub its own name in Pybricks Code before using several.
 HUB_NAMES = ["Buffalo", "Panda"]
 
+# Overtravel: a blaster can be pushed past the end of its slide or turned past the aim limit.
+# Without this, the game stays stuck at the limit until you move all the way back to where the
+# blaster "should" have stopped. With it, the game learns how far each end really reaches and
+# treats that as the limit, so moving back responds at once. This is how far past the calibrated
+# range it will learn, as a fraction of half the range (0.5 = up to 50% more); 0 turns it off.
+# It starts fresh each time a hub connects.
+OVERTRAVEL_ALLOWANCE = 0.5
+
 # Player look and placement: (name, color, shape, edge of the arena)
 # Two players sit across from each other.
 PLAYERS = [

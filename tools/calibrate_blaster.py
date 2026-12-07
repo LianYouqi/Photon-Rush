@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from game import config as C  # noqa: E402
 from input.hub_controller import (  # noqa: E402
-    Calibration, HubLink, load_calibration, save_calibration,
+    Calibration, HubLink, TravelTracker, load_calibration, save_calibration,
 )
 
 MIN_TRAVEL = 30    # motor degrees: the slide must move at least this much
@@ -71,13 +71,16 @@ def raw(link):
 
 
 def monitor(link, calibration):
-    print("Live readings (Ctrl+C to stop). Move, turn and press the blaster.\n")
+    print("Live readings (Ctrl+C to stop). Move, turn and press the blaster.\n"
+          "Try pushing it past the ends: the mapped values follow it back at once (OVERTRAVEL_ALLOWANCE).\n")
+    travel = TravelTracker(C.AIM_LIMIT, C.OVERTRAVEL_ALLOWANCE)   # the same mapping the game uses
     try:
         while True:
             s, t, f = raw(link)
-            state = calibration.to_state(s, t, f)
+            slide, aim = travel.update(*calibration.normalize(s, t))
+            fire = f >= calibration.fire_threshold
             print(f"\rraw slide {s:6d}  turn {t:6d}  force {f / 10:4.1f} N   ->   "
-                  f"slide {state.slide:4.2f}  aim {state.aim:7.1f} deg  fire {int(state.fire)}   "
+                  f"slide {slide:4.2f}  aim {aim:7.1f} deg  fire {int(fire)}   "
                   f"{link.rate_hz():4.0f} readings/s ", end="", flush=True)
             time.sleep(0.05)
     except KeyboardInterrupt:
