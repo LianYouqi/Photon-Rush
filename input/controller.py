@@ -32,7 +32,15 @@ class KeyMap:
     aim_ccw: int
     aim_cw: int
     fire: int
-    label: str      # shown on the ready screen
+    label: str      # shown on the ready screen when the slide is on
+
+    def describe(self, slide=True):
+        """The controls as shown on the ready screen. With the slide off, the slide keys turn
+        the blaster (the aim keys still work too, but the shorter hint is easier to read)."""
+        if slide:
+            return self.label
+        name = lambda k: pygame.key.name(k).upper()
+        return f"{name(self.slide_neg)} / {name(self.slide_pos)} aim    {name(self.fire)} fire"
 
 
 # One keymap per player, in player order (P1 bottom, P2 top). Both players use
@@ -59,17 +67,23 @@ class KeyboardController(Controller):
     SLIDE_SPEED = 0.55   # fraction of the track per second
     AIM_SPEED = 110.0    # degrees per second
 
-    def __init__(self, keymap: KeyMap, aim_limit: float = 75.0):
+    def __init__(self, keymap: KeyMap, aim_limit: float = 75.0, slide: bool = True):
         self.keymap = keymap
         self.aim_limit = aim_limit
+        self.slide = slide      # False: the slide keys turn the blaster instead
         self.state = ControllerState()
 
     def poll(self, dt: float) -> ControllerState:
         keys = pygame.key.get_pressed()
         km, s = self.keymap, self.state
-        s.slide += (keys[km.slide_pos] - keys[km.slide_neg]) * self.SLIDE_SPEED * dt
-        s.slide = min(1.0, max(0.0, s.slide))
-        s.aim += (keys[km.aim_cw] - keys[km.aim_ccw]) * self.AIM_SPEED * dt
+        turn = keys[km.aim_cw] - keys[km.aim_ccw]
+        if self.slide:
+            s.slide += (keys[km.slide_pos] - keys[km.slide_neg]) * self.SLIDE_SPEED * dt
+            s.slide = min(1.0, max(0.0, s.slide))
+        else:
+            # Left slide key turns anticlockwise (aim moves left), right key clockwise.
+            turn = max(-1, min(1, turn + keys[km.slide_pos] - keys[km.slide_neg]))
+        s.aim += turn * self.AIM_SPEED * dt
         s.aim = min(self.aim_limit, max(-self.aim_limit, s.aim))
         s.fire = bool(keys[km.fire])
         return s

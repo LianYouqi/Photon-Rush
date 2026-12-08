@@ -431,7 +431,8 @@ class Game:
 
     def update(self, dt, states: list[ControllerState]):
         for p, s in zip(self.players, states):
-            p.slide = min(1.0, max(0.0, s.slide))
+            # With the slide switched off, a blaster stays at a fixed spot (the middle of its edge).
+            p.slide = min(1.0, max(0.0, s.slide)) if C.SLIDE else 0.5
             p.aim = min(C.AIM_LIMIT, max(-C.AIM_LIMIT, s.aim))
 
         playing = self.phase == "playing"

@@ -39,6 +39,8 @@ Windows, PowerShell. Always use the venv Python (3.14) and run from the project 
 
 **Streak multiplier:** `Player.streak` counts shots in a row that hit something (a piercing shot through several targets is +1), and `Player.multiplier` is derived from it using `STREAK_STEP` / `STREAK_MAX`. A shot that hits nothing resets it. The model emits `("streak_up", idx, mult)` and `("streak_lost", idx, mult)` for feedback; audio ignores events it has no sound for.
 
+**Slide switch:** `config.SLIDE = False` keeps every blaster at a fixed spot (`Game.update` ignores the controller's `slide`), so blasters only turn and fire. `KeyboardController(slide=False)` makes the slide keys (A/D, J/L) turn instead; `KeyMap.describe(slide)` gives the matching ready-screen hint. Rails are not drawn, and `calibrate_blaster.py` skips the slide step and keeps the hub's previous `slide_end`.
+
 **Configuration:** every tunable lives in `game/config.py`. `MODES` drives the menu (a player count must not exceed `len(PLAYERS)`). `PLAYERS` sets each player's name, colour, shape and edge (P1 bottom, P2 top). `SOLO_EDGE` overrides the edge in solo mode. `HUB_NAMES` lists the Bluetooth hub names in player order. The per-player lists (`PLAYERS`, `LASER_*`, `KEYMAPS`, `HUB_NAMES`) are all in player order, so a new player needs an entry in each.
 
 **Hardware path:**

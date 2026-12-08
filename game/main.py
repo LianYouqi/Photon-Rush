@@ -29,7 +29,7 @@ def build_controller(i, source):
         return HubController(name, calibration, aim_limit=C.AIM_LIMIT, overtravel=C.OVERTRAVEL_ALLOWANCE)
     if source == "hub":
         print(f"No hub configured for P{i + 1} (see HUB_NAMES in game/config.py); using the keyboard.")
-    return KeyboardController(KEYMAPS[i], C.AIM_LIMIT)
+    return KeyboardController(KEYMAPS[i], C.AIM_LIMIT, slide=C.SLIDE)
 
 
 def build_controllers(n_players, source):

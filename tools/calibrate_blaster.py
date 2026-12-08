@@ -26,15 +26,20 @@ MIN_TURN = 10      # motor degrees: the turn must move at least this much
 MIN_PRESS = 30     # tenths of a newton: a "firm press" must reach at least 3 N
 
 
-def compute_calibration(home, end, turned, idle_force_max, press_peak):
+def compute_calibration(home, end, turned, idle_force_max, press_peak, slide=True, keep_slide_end=360.0):
     """Pure calibration math. home/end/turned are raw (slide, turn) pairs.
 
     Raw angles are relative to hub program start, so only differences are used.
+    With slide=False the slide is not measured: slide_end keeps `keep_slide_end`
+    (the hub's previous value), so turning the slide back on later still works.
     Raises ValueError with a message the user can act on.
     """
-    travel = end[0] - home[0]
-    if abs(travel) < MIN_TRAVEL:
-        raise ValueError(f"The slide barely moved ({travel} degrees). Slide all the way to the other end.")
+    if slide:
+        travel = end[0] - home[0]
+        if abs(travel) < MIN_TRAVEL:
+            raise ValueError(f"The slide barely moved ({travel} degrees). Slide all the way to the other end.")
+    else:
+        travel = keep_slide_end
     turn_delta = turned[1] - home[1]
     if abs(turn_delta) < MIN_TURN:
         raise ValueError(f"The turn barely moved ({turn_delta} degrees). Turn the blaster about 45 degrees.")
@@ -92,16 +97,24 @@ def calibrate(link, edge, name):
     far_end = "RIGHT" if edge in ("top", "bottom") else "BOTTOM"
     print(f"Calibrating '{name}'. The blaster sits on the {edge} edge.\n")
 
-    input(f"1. Put the blaster at its HOME end (the end that is the {home_end}), aimed straight "
-          f"into the arena. Press Enter. ")
+    if C.SLIDE:
+        input(f"1. Put the blaster at its HOME end (the end that is the {home_end}), aimed straight "
+              f"into the arena. Press Enter. ")
+    else:
+        input("1. Aim the blaster straight into the arena. Press Enter. ")
     home = raw(link)[:2]
     idle_max = raw(link)[2]
 
-    input(f"2. Slide it all the way to the other end ({far_end} side). Press Enter. ")
-    end = raw(link)[:2]
-
-    input("3. Slide back to home, then turn the blaster CLOCKWISE (seen from above) about 45 degrees "
-          "and hold it there. Press Enter. ")
+    if C.SLIDE:
+        input(f"2. Slide it all the way to the other end ({far_end} side). Press Enter. ")
+        end = raw(link)[:2]
+        input("3. Slide back to home, then turn the blaster CLOCKWISE (seen from above) about 45 degrees "
+              "and hold it there. Press Enter. ")
+    else:
+        end = home   # slide is switched off (config.SLIDE): nothing to measure
+        print("2. (Slide step skipped: the slide is switched off in game/config.py.)")
+        input("3. Turn the blaster CLOCKWISE (seen from above) about 45 degrees and hold it there. "
+              "Press Enter. ")
     turned = raw(link)[:2]
     # The slide must be back at home for the turn reading to be comparable, but only the turn matters.
 
@@ -114,7 +127,9 @@ def calibrate(link, edge, name):
         time.sleep(0.01)
 
     try:
-        cal = compute_calibration(home, end, turned, idle_max, peak)
+        previous, _ = load_calibration(name)
+        cal = compute_calibration(home, end, turned, idle_max, peak,
+                                  slide=C.SLIDE, keep_slide_end=previous.slide_end)
     except ValueError as exc:
         sys.exit(f"\nCalibration failed: {exc}\nNothing was saved. Run it again.")
 

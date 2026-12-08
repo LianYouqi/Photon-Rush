@@ -44,6 +44,10 @@ LASER_PIERCE = [True, True]    # P1, P2
 LASER_COLORS = [(255,255,255), (255,255,255)]    # P1, P2
 
 # Blasters
+# Slide: True = each blaster moves side to side along its edge. False = it stays at a fixed
+# spot and only turns and fires; the keyboard's slide keys (A / D for P1, J / L for P2) then
+# turn the blaster instead, and the calibration tool skips the slide step.
+SLIDE = False
 BODY_RADIUS = 22
 AIM_LIMIT = 75                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners

@@ -28,8 +28,12 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | F11 | fullscreen |
 | Esc | quit |
 
-Player 1 (bottom edge): **A / D** slide, **Q / E** aim, **S** fire.
-Player 2 (top edge): **J / L** slide, **U / O** aim, **K** fire.
+Player 1 (bottom edge): **A / D** aim, **S** fire.
+Player 2 (top edge): **J / L** aim, **K** fire.
+
+The slide (moving side to side) is switched off: `SLIDE = False` in `game/config.py`. Each
+blaster stays at a fixed spot and only turns and fires, and the calibration tool skips the
+slide step. **Q / E** and **U / O** also aim. With `SLIDE = True`, A / D and J / L slide instead.
 
 ## What the game does
 

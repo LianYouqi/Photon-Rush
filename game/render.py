@@ -144,7 +144,8 @@ class Renderer:
         pygame.draw.rect(self.screen, BORDER, arena, 3)
 
         for p in game.players:
-            self.draw_rail(p)
+            if C.SLIDE:      # no track to draw when blasters stay put
+                self.draw_rail(p)
         for tg in game.targets:
             self.draw_target(tg)
         for pop in game.pops:
@@ -297,7 +298,7 @@ class Renderer:
         for p in game.players:
             draw_shape(self.screen, p.shape, p.color, (cx - 330, y), 12)
             self.text(p.name, 22, p.color, midleft=(cx - 300, y))
-            self.text(KEYMAPS[p.idx].label, 20, TEXT, midleft=(cx - 240, y))
+            self.text(KEYMAPS[p.idx].describe(C.SLIDE), 20, TEXT, midleft=(cx - 240, y))
             y += 44
         if C.LASER_SIZE_KEYS:
             keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, LASER_KEYS))
