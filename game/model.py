@@ -25,14 +25,19 @@ from . import config as C
 INWARD = {"top": 90.0, "right": 180.0, "bottom": -90.0, "left": 0.0}
 
 
+def edge_length(edge):
+    """How long an arena edge is: top and bottom run the arena's width, left and right its height."""
+    return C.ARENA_W if edge in ("top", "bottom") else C.ARENA_H
+
+
 def edge_position(edge, slide):
-    s = C.EDGE_MARGIN + slide * (C.ARENA - 2 * C.EDGE_MARGIN)
+    s = C.EDGE_MARGIN + slide * (edge_length(edge) - 2 * C.EDGE_MARGIN)
     if edge == "top":
         return (s, 0.0)
     if edge == "right":
-        return (float(C.ARENA), s)
+        return (float(C.ARENA_W), s)
     if edge == "bottom":
-        return (s, float(C.ARENA))
+        return (s, float(C.ARENA_H))
     return (0.0, s)
 
 
@@ -201,11 +206,11 @@ def check_ramp(on, size, speed):
 def _ray_exit_t(ox, oy, dx, dy):
     ts = []
     if dx > 1e-9:
-        ts.append((C.ARENA - ox) / dx)
+        ts.append((C.ARENA_W - ox) / dx)
     elif dx < -1e-9:
         ts.append(-ox / dx)
     if dy > 1e-9:
-        ts.append((C.ARENA - oy) / dy)
+        ts.append((C.ARENA_H - oy) / dy)
     elif dy < -1e-9:
         ts.append(-oy / dy)
     return min(ts)
@@ -257,8 +262,9 @@ class Game:
         for edge in {p.edge for p in self.players}:
             on_edge = [p for p in self.players if p.edge == edge]
             for k, p in enumerate(on_edge):
-                x = C.ARENA * (k + 1) / (len(on_edge) + 1)
-                p.station = min(1.0, max(0.0, (x - C.EDGE_MARGIN) / (C.ARENA - 2 * C.EDGE_MARGIN)))
+                length = edge_length(edge)
+                x = length * (k + 1) / (len(on_edge) + 1)
+                p.station = min(1.0, max(0.0, (x - C.EDGE_MARGIN) / (length - 2 * C.EDGE_MARGIN)))
                 p.slide = p.station
         self.target_bounds = self._reachable_bounds()
 
@@ -267,7 +273,7 @@ class Game:
         slide off, also far enough from each blaster's edge that every player can aim at every
         spot without passing AIM_LIMIT (otherwise targets low on the far side are unhittable)."""
         m = C.TARGET_MARGIN
-        xlo, xhi, ylo, yhi = m, C.ARENA - m, m, C.ARENA - m
+        xlo, xhi, ylo, yhi = m, C.ARENA_W - m, m, C.ARENA_H - m
         if not C.SLIDE:   # with the slide on, a blaster can move closer instead
             reach = math.tan(math.radians(min(C.AIM_LIMIT, 89.0)))
             for p in self.players:
@@ -275,21 +281,21 @@ class Game:
                 if p.edge in ("top", "bottom"):
                     need = max(px - xlo, xhi - px) / reach      # distance from the edge needed
                     if p.edge == "bottom":
-                        yhi = min(yhi, C.ARENA - need)
+                        yhi = min(yhi, C.ARENA_H - need)
                     else:
                         ylo = max(ylo, need)
                 else:
                     need = max(py - ylo, yhi - py) / reach
                     if p.edge == "right":
-                        xhi = min(xhi, C.ARENA - need)
+                        xhi = min(xhi, C.ARENA_W - need)
                     else:
                         xlo = max(xlo, need)
         min_room = 4 * C.TARGET_MARGIN        # never squeeze the target area to nothing
         if yhi - ylo < min_room:
-            ylo = yhi = C.ARENA / 2
+            ylo = yhi = C.ARENA_H / 2
             ylo, yhi = ylo - min_room / 2, yhi + min_room / 2
         if xhi - xlo < min_room:
-            xlo = xhi = C.ARENA / 2
+            xlo = xhi = C.ARENA_W / 2
             xlo, xhi = xlo - min_room / 2, xhi + min_room / 2
         return xlo, xhi, ylo, yhi
 

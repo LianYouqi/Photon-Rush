@@ -1,9 +1,14 @@
 """Tunable constants. Distances are in logical pixels."""
 
-# Window (the display is scaled to fit the real screen)
-WINDOW_W, WINDOW_H = 1000, 920
-ARENA = 760                    # arena is a square, ARENA x ARENA
-ARENA_X, ARENA_Y = 120, 70     # top-left of the arena in the window
+# Window: 16:9, the shape of most monitors and projectors (it is scaled to fit the real screen;
+# F11 for fullscreen). The arena spans the full width, between a strip at the top for the title
+# and timer and a strip at the bottom for the score cards.
+WINDOW_W, WINDOW_H = 1600, 900
+HEADER_H = 70                  # strip above the arena
+FOOTER_H = 100                 # strip below the arena (score cards)
+ARENA_X, ARENA_Y = 0, HEADER_H                 # top-left of the arena in the window
+ARENA_W = WINDOW_W                             # full width
+ARENA_H = WINDOW_H - HEADER_H - FOOTER_H       # 730
 
 # Game modes shown on the menu: (name, number of players, one-line description).
 # Add a line here to add a menu entry; the number of players must not exceed len(PLAYERS).
@@ -75,8 +80,8 @@ AIM_GUIDE_SPEED = 70           # px/s the dashes march toward the target; 0 = st
 SOLO_EDGE = "bottom"
 
 # Targets: shared by all players; whoever hits one scores it
-TARGET_COUNT = 4               # on screen at once with one player
-TARGET_COUNT_PER_EXTRA_PLAYER = 2   # added for the second player (4 targets solo, 6 with two)
+TARGET_COUNT = 7               # on screen at once with one player (the wide arena is about twice the old area)
+TARGET_COUNT_PER_EXTRA_PLAYER = 3   # added for the second player (7 targets solo, 10 with two)
 TARGET_MARGIN = 80             # targets stay this far inside the arena edges
 TARGET_SPAWN_DELAY = 0.35      # pause before a replacement appears
 

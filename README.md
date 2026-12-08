@@ -59,11 +59,14 @@ Modes are listed in `MODES` in `game/config.py`.
   `game/config.py`, save, and press **F5**. New targets use the new settings. If the file
   has a mistake, the game says so and keeps the old settings. From code:
   `game.set_target_type("small", points=500)`, `game.spawn_target("big")`, `game.set_ramp(...)`.
-- **Solo (default):** one shooter and four targets. The game-over screen shows
+- **Arena:** a 16:9 window (1600 x 900, scaled to fit the screen; F11 for fullscreen). The
+  arena spans the full width, with the timer above it and the score cards below, each card
+  centred under its player's blaster.
+- **Solo (default):** one shooter and seven targets. The game-over screen shows
   points, targets hit, shots and accuracy.
 - **Two players (`--players 2`):** both blasters on the bottom edge, side by side and
   equally spaced (one third and two thirds across). Each laser and aim guide is drawn in
-  its player's colour so they are easy to tell apart. Six targets are on screen instead of four. Players can't hurt each
+  its player's colour so they are easy to tell apart. Ten targets are on screen instead of seven. Players can't hurt each
   other, and lasers pass through the other blaster. If two lasers hit the same target
   in the same frame, one player is picked at random. The results screen ranks both
   players; a tie on points goes to whoever needed fewer shots. Built and tested on

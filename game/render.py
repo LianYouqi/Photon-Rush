@@ -70,7 +70,7 @@ class Renderer:
         self._mode_index = 0
         self.fonts = {}
         # Covers the arena plus the blasters that stick out past its edges.
-        self.overlay = pygame.Surface((C.ARENA + 2 * self.OVERLAY_PAD, C.ARENA + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
+        self.overlay = pygame.Surface((C.ARENA_W + 2 * self.OVERLAY_PAD, C.ARENA_H + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
         self.t = 0.0
         self._notice, self._notice_until = "", 0.0
 
@@ -128,19 +128,23 @@ class Renderer:
         if self.t < self._notice_until:
             box = self.font(18).size(self._notice)
             panel = pygame.Rect(0, 0, box[0] + 32, box[1] + 14)
-            panel.midtop = (C.ARENA_X + C.ARENA // 2, C.ARENA_Y + 12)
+            panel.midtop = (C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y + 12)
             pygame.draw.rect(self.screen, PANEL, panel, border_radius=10)
             pygame.draw.rect(self.screen, BORDER, panel, 1, border_radius=10)
             self.text(self._notice, 18, TEXT, center=panel.center)
 
     def draw_arena(self, game):
-        ax, ay, a = C.ARENA_X, C.ARENA_Y, C.ARENA
-        arena = pygame.Rect(ax, ay, a, a)
+        ax, ay, aw, ah = C.ARENA_X, C.ARENA_Y, C.ARENA_W, C.ARENA_H
+        arena = pygame.Rect(ax, ay, aw, ah)
         pygame.draw.rect(self.screen, (16, 21, 34), arena)
-        for i in range(1, 19):
-            o = i * a // 19
-            pygame.draw.line(self.screen, GRID, (ax + o, ay), (ax + o, ay + a))
-            pygame.draw.line(self.screen, GRID, (ax, ay + o), (ax + a, ay + o))
+        rows = 19                                   # square grid cells, however wide the arena is
+        cols = max(1, round(aw / (ah / rows)))
+        for i in range(1, cols):
+            x = ax + i * aw // cols
+            pygame.draw.line(self.screen, GRID, (x, ay), (x, ay + ah))
+        for i in range(1, rows):
+            y = ay + i * ah // rows
+            pygame.draw.line(self.screen, GRID, (ax, y), (ax + aw, y))
         pygame.draw.rect(self.screen, BORDER, arena, 3)
 
         for p in game.players:
@@ -248,11 +252,12 @@ class Renderer:
     def draw_scores(self, game):
         n = len(game.players)
         w, h, gap = 340, 56, 18
-        x = (C.WINDOW_W - (n * w + (n - 1) * gap)) // 2
-        y = C.ARENA_Y + C.ARENA + 18
+        y = C.ARENA_Y + C.ARENA_H + 28          # below the blasters, which stick out under the arena
         lead = max(p.score for p in game.players)
         for p in game.players:
-            card = pygame.Rect(x, y, w, h)
+            # centred under the player's own blaster (kept inside the window)
+            cx = min(C.WINDOW_W - gap - w // 2, max(gap + w // 2, self.to_screen(*p.pos)[0]))
+            card = pygame.Rect(cx - w // 2, y, w, h)
             pygame.draw.rect(self.screen, PANEL, card, border_radius=12)
             if n > 1 and lead > 0 and p.score == lead:
                 pygame.draw.rect(self.screen, p.color, card, 3, border_radius=12)
@@ -266,7 +271,6 @@ class Renderer:
             self.text(f"laser {p.laser_width:g}px{'  pierce' if p.pierce else ''}", 15, DIM,
                       midleft=(card.x + 56, card.centery + 13))
             self.text(f"{p.score:,}", 34, p.color, midright=(card.right - 18, card.centery))
-            x += w + gap
 
     # ---- overlays ------------------------------------------------------
     def _dim_arena(self):
@@ -275,7 +279,7 @@ class Renderer:
 
     def draw_ready(self, game):
         self._dim_arena()
-        cx = C.ARENA_X + C.ARENA // 2
+        cx = C.ARENA_X + C.ARENA_W // 2
         self.text("LASER ARENA", 64, TEXT, center=(cx, C.ARENA_Y + 110))
 
         # Mode selector: one card per game mode, the chosen one highlighted
@@ -305,7 +309,7 @@ class Renderer:
             self.text(f"Laser size (shrink / grow)   {keys}", 18, DIM, center=(cx, y + 6))
         self.draw_target_legend(game, cx, y + 56)
         if int(self.t * 1.5) % 2 == 0:
-            self.text("Press ENTER to start", 34, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 110))
+            self.text("Press ENTER to start", 34, TEXT, center=(cx, C.ARENA_Y + C.ARENA_H - 110))
 
     def draw_target_legend(self, game, cx, y):
         """One bullseye per target type that can appear, at its relative size, with its points."""
@@ -321,7 +325,7 @@ class Renderer:
 
     def draw_over(self, game):
         self._dim_arena()
-        cx = C.ARENA_X + C.ARENA // 2
+        cx = C.ARENA_X + C.ARENA_W // 2
         y = C.ARENA_Y + 140
         self.text("TIME!", 64, TEXT, center=(cx, y))
         if len(game.players) == 1:
@@ -347,6 +351,6 @@ class Renderer:
                 self.text(f"{p.targets} hit   {p.accuracy}%{streak}", 20, DIM, midleft=(cx + 100, y + 2))
                 y += 50
         if int(self.t * 1.5) % 2 == 0:
-            self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA - 90))
+            self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA_H - 90))
         if len(C.MODES) > 1:
-            self.text("Tab: back to the menu to change mode", 18, DIM, center=(cx, C.ARENA_Y + C.ARENA - 50))
+            self.text("Tab: back to the menu to change mode", 18, DIM, center=(cx, C.ARENA_Y + C.ARENA_H - 50))

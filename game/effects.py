@@ -79,7 +79,7 @@ class Effects:
     def _near_blaster(p):
         """A spot just inside the arena in front of player p, for their streak messages."""
         x, y = p.pos
-        cx = cy = C.ARENA / 2
+        cx, cy = C.ARENA_W / 2, C.ARENA_H / 2
         d = math.hypot(cx - x, cy - y) or 1.0
         return x + (cx - x) / d * 90, y + (cy - y) / d * 90
 
