@@ -9,7 +9,7 @@ ARENA_X, ARENA_Y = 120, 70     # top-left of the arena in the window
 # Add a line here to add a menu entry; the number of players must not exceed len(PLAYERS).
 MODES = [
     ("Solo", 1, "Hit as many targets as you can before time runs out"),
-    ("Two Players", 2, "Face off across the arena and race for the same targets"),
+    ("Two Players", 2, "Side by side: race each other for the same targets"),
 ]
 
 # Rules
@@ -41,7 +41,7 @@ LASER_PIERCE = [True, True]    # P1, P2
 # Laser color per player: None = the player's own color (blue for P1, orange for P2),
 # or an (R, G, B) tuple with each value 0-255, e.g. (0, 255, 120) for green.
 # Only the beam and its aim guide change; the blaster and score card keep the player's color.
-LASER_COLORS = [(255,255,255), (255,255,255)]    # P1, P2
+LASER_COLORS = [None, None]    # P1, P2: each laser in its player's colour, so side-by-side aim guides are easy to tell apart
 
 # Blasters
 # Slide: True = each blaster moves side to side along its edge. False = it stays at a fixed
@@ -49,7 +49,7 @@ LASER_COLORS = [(255,255,255), (255,255,255)]    # P1, P2
 # turn the blaster instead, and the calibration tool skips the slide step.
 SLIDE = False
 BODY_RADIUS = 22
-AIM_LIMIT = 75                 # degrees either side of straight-inward
+AIM_LIMIT = 80                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
@@ -69,7 +69,7 @@ AIM_GAP = 10                   # space between dashes
 AIM_GUIDE_SPEED = 70           # px/s the dashes march toward the target; 0 = still
 
 # Which edge the shooter sits on when playing alone: "top", "bottom", "left" or "right".
-# (With two players, each uses the edge listed in PLAYERS below: P1 bottom, P2 top.)
+# (With two players, each uses the edge listed in PLAYERS below: both bottom.)
 # Note: with "left" or "right" the track runs up/down, so the slide keys
 # (A/D for P1) move the blaster up/down on screen.
 SOLO_EDGE = "bottom"
@@ -117,8 +117,9 @@ HUB_NAMES = ["Buffalo", "Panda"]
 OVERTRAVEL_ALLOWANCE = 0.5
 
 # Player look and placement: (name, color, shape, edge of the arena)
-# Two players sit across from each other.
+# Players on the same edge are spaced equally along it (two on the bottom: one third and
+# two thirds across). Targets stay where every player can aim at them (see AIM_LIMIT).
 PLAYERS = [
     ("P1", (66, 133, 244), "circle", "bottom"),
-    ("P2", (255, 152, 0), "square", "top"),
+    ("P2", (255, 152, 0), "square", "bottom"),
 ]

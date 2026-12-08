@@ -44,6 +44,7 @@ class Player:
     shape: str
     edge: str
     slide: float = 0.5
+    station: float = 0.5       # where the blaster stays when config.SLIDE is off (a slide value)
     aim: float = 0.0
     cooldown: float = 0.0
     score: int = 0     # points: each target is worth its type's points
@@ -230,6 +231,7 @@ class Game:
         self.players = [Player(i, *C.PLAYERS[i][:3], C.PLAYERS[i][3]) for i in range(n_players)]
         if n_players == 1:
             self.players[0].edge = C.SOLO_EDGE
+        self._place_players()
         for p in self.players:
             self.set_laser_width(p.idx, C.LASER_WIDTHS[min(p.idx, len(C.LASER_WIDTHS) - 1)])
             self.set_pierce(p.idx, C.LASER_PIERCE[min(p.idx, len(C.LASER_PIERCE) - 1)])
@@ -247,6 +249,49 @@ class Game:
         self.events: list[tuple] = []
         self.phase = "ready"            # ready -> playing -> over
         self.time_left = float(round_seconds)
+
+    def _place_players(self):
+        """Space the players who share an edge equally along it: player k of m sits at (k+1)/(m+1)
+        of the edge, so the gaps to each wall and between players are all the same (solo: the
+        middle; two players: one third and two thirds across)."""
+        for edge in {p.edge for p in self.players}:
+            on_edge = [p for p in self.players if p.edge == edge]
+            for k, p in enumerate(on_edge):
+                x = C.ARENA * (k + 1) / (len(on_edge) + 1)
+                p.station = min(1.0, max(0.0, (x - C.EDGE_MARGIN) / (C.ARENA - 2 * C.EDGE_MARGIN)))
+                p.slide = p.station
+        self.target_bounds = self._reachable_bounds()
+
+    def _reachable_bounds(self):
+        """(xlo, xhi, ylo, yhi) for target centres: TARGET_MARGIN inside the walls, and with the
+        slide off, also far enough from each blaster's edge that every player can aim at every
+        spot without passing AIM_LIMIT (otherwise targets low on the far side are unhittable)."""
+        m = C.TARGET_MARGIN
+        xlo, xhi, ylo, yhi = m, C.ARENA - m, m, C.ARENA - m
+        if not C.SLIDE:   # with the slide on, a blaster can move closer instead
+            reach = math.tan(math.radians(min(C.AIM_LIMIT, 89.0)))
+            for p in self.players:
+                px, py = p.pos
+                if p.edge in ("top", "bottom"):
+                    need = max(px - xlo, xhi - px) / reach      # distance from the edge needed
+                    if p.edge == "bottom":
+                        yhi = min(yhi, C.ARENA - need)
+                    else:
+                        ylo = max(ylo, need)
+                else:
+                    need = max(py - ylo, yhi - py) / reach
+                    if p.edge == "right":
+                        xhi = min(xhi, C.ARENA - need)
+                    else:
+                        xlo = max(xlo, need)
+        min_room = 4 * C.TARGET_MARGIN        # never squeeze the target area to nothing
+        if yhi - ylo < min_room:
+            ylo = yhi = C.ARENA / 2
+            ylo, yhi = ylo - min_room / 2, yhi + min_room / 2
+        if xhi - xlo < min_room:
+            xlo = xhi = C.ARENA / 2
+            xlo, xhi = xlo - min_room / 2, xhi + min_room / 2
+        return xlo, xhi, ylo, yhi
 
     @property
     def target_count(self):
@@ -361,9 +406,9 @@ class Game:
         tt = self.target_types[kind]
         size_x, speed_x = self.ramp_multipliers()
         radius = max(min(C.TARGET_MIN_RADIUS, tt["radius"]), tt["radius"] * size_x)
-        lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
+        xlo, xhi, ylo, yhi = self.target_bounds
         for _ in range(30):  # keep new targets from overlapping existing ones
-            x, y = self.rng.uniform(lo, hi), self.rng.uniform(lo, hi)
+            x, y = self.rng.uniform(xlo, xhi), self.rng.uniform(ylo, yhi)
             if all(math.hypot(x - t.x, y - t.y) > 1.5 * (radius + t.radius) for t in self.targets):
                 break
         speed = self.rng.uniform(*tt["speed"]) * speed_x
@@ -411,16 +456,16 @@ class Game:
         return self._trace(p)[0]
 
     def _update_targets(self, dt):
-        lo, hi = C.TARGET_MARGIN, C.ARENA - C.TARGET_MARGIN
+        xlo, xhi, ylo, yhi = self.target_bounds   # targets bounce inside the reachable area
         for t in self.targets:
             t.age += dt
             t.x += t.vx * dt
             t.y += t.vy * dt
-            if not lo <= t.x <= hi:
-                t.x = min(hi, max(lo, t.x))
+            if not xlo <= t.x <= xhi:
+                t.x = min(xhi, max(xlo, t.x))
                 t.vx = -t.vx
-            if not lo <= t.y <= hi:
-                t.y = min(hi, max(lo, t.y))
+            if not ylo <= t.y <= yhi:
+                t.y = min(yhi, max(ylo, t.y))
                 t.vy = -t.vy
         self.targets = [t for t in self.targets if t.age < t.life]
         if len(self.targets) < self.target_count:
@@ -431,8 +476,8 @@ class Game:
 
     def update(self, dt, states: list[ControllerState]):
         for p, s in zip(self.players, states):
-            # With the slide switched off, a blaster stays at a fixed spot (the middle of its edge).
-            p.slide = min(1.0, max(0.0, s.slide)) if C.SLIDE else 0.5
+            # With the slide switched off, a blaster stays at its station (see _place_players).
+            p.slide = min(1.0, max(0.0, s.slide)) if C.SLIDE else p.station
             p.aim = min(C.AIM_LIMIT, max(-C.AIM_LIMIT, s.aim))
 
         playing = self.phase == "playing"

@@ -1,6 +1,6 @@
 # Tabletop Laser Arena
 
-One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit across from each other. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
+One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
 Right now the game runs with one shooter and keyboard controls, so it can be built and tested without the hardware. The keyboard is a stand-in: each blaster's real inputs will replace it later (see "Replacing the keyboard with the blasters").
 
@@ -28,8 +28,8 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | F11 | fullscreen |
 | Esc | quit |
 
-Player 1 (bottom edge): **A / D** aim, **S** fire.
-Player 2 (top edge): **J / L** aim, **K** fire.
+Player 1 (bottom, left): **A / D** aim, **S** fire.
+Player 2 (bottom, right): **J / L** aim, **K** fire.
 
 The slide (moving side to side) is switched off: `SLIDE = False` in `game/config.py`. Each
 blaster stays at a fixed spot and only turns and fires, and the calibration tool skips the
@@ -61,12 +61,16 @@ Modes are listed in `MODES` in `game/config.py`.
   `game.set_target_type("small", points=500)`, `game.spawn_target("big")`, `game.set_ramp(...)`.
 - **Solo (default):** one shooter and four targets. The game-over screen shows
   points, targets hit, shots and accuracy.
-- **Two players (`--players 2`):** P1 on the bottom edge and P2 on the top edge, across
-  from each other. Six targets are on screen instead of four. Players can't hurt each
+- **Two players (`--players 2`):** both blasters on the bottom edge, side by side and
+  equally spaced (one third and two thirds across). Each laser and aim guide is drawn in
+  its player's colour so they are easy to tell apart. Six targets are on screen instead of four. Players can't hurt each
   other, and lasers pass through the other blaster. If two lasers hit the same target
   in the same frame, one player is picked at random. The results screen ranks both
   players; a tie on points goes to whoever needed fewer shots. Built and tested on
   the keyboard, off by default until the second blaster exists.
+- **Aim limit and reachable targets:** blasters turn up to 80 degrees either side
+  (`AIM_LIMIT`). Targets only appear and move where every player can aim at them, so a
+  target low on the far side can never be out of reach.
 - **Lasers:** instant straight-line shots with a fire cooldown. They hit the
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
@@ -145,8 +149,7 @@ Written and tested against a simulated hub only; **not yet tried on real hardwar
 7. **Calibrate (once per blaster):** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py`
    walks through slide end, turn direction and fire threshold, and saves
    `calibration.json` (not committed; it belongs to your hardware). With no options it
-   calibrates P1's hub (the first name in `HUB_NAMES`). For player 2 (top edge):
-   `--name "Panda" --edge top`.
+   calibrates P1's hub (the first name in `HUB_NAMES`). For player 2: `--name "Panda"`.
 8. **Play:** `.\.venv\Scripts\python.exe -m game --input hub`
 
 The game downloads and starts `hub/blaster_hub.py` itself and stops it when you quit.

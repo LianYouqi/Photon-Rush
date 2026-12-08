@@ -15,7 +15,7 @@ Windows, PowerShell. Always use the venv Python (3.14) and run from the project 
 .\.venv\Scripts\python.exe -m game --players 2 --time 30          # start on Two Players, 30 s rounds
 .\.venv\Scripts\python.exe -m game --input hub                    # physical blasters (HUB_NAMES in config)
 .\.venv\Scripts\python.exe tools\calibrate_blaster.py --monitor   # live hub readings + readings/s
-.\.venv\Scripts\python.exe tools\calibrate_blaster.py [--name "<hub>" --edge top]   # writes calibration.json
+.\.venv\Scripts\python.exe tools\calibrate_blaster.py [--name "<hub>"]   # writes calibration.json
 .\.venv\Scripts\python.exe tools\latency_test.py --selftest
 ```
 
@@ -41,7 +41,7 @@ Windows, PowerShell. Always use the venv Python (3.14) and run from the project 
 
 **Slide switch:** `config.SLIDE = False` keeps every blaster at a fixed spot (`Game.update` ignores the controller's `slide`), so blasters only turn and fire. `KeyboardController(slide=False)` makes the slide keys (A/D, J/L) turn instead; `KeyMap.describe(slide)` gives the matching ready-screen hint. Rails are not drawn, and `calibrate_blaster.py` skips the slide step and keeps the hub's previous `slide_end`.
 
-**Configuration:** every tunable lives in `game/config.py`. `MODES` drives the menu (a player count must not exceed `len(PLAYERS)`). `PLAYERS` sets each player's name, colour, shape and edge (P1 bottom, P2 top). `SOLO_EDGE` overrides the edge in solo mode. `HUB_NAMES` lists the Bluetooth hub names in player order. The per-player lists (`PLAYERS`, `LASER_*`, `KEYMAPS`, `HUB_NAMES`) are all in player order, so a new player needs an entry in each.
+**Configuration:** every tunable lives in `game/config.py`. `MODES` drives the menu (a player count must not exceed `len(PLAYERS)`). `PLAYERS` sets each player's name, colour, shape and edge (both bottom). Players sharing an edge are spaced equally along it (`Game._place_players`: player k of m at (k+1)/(m+1)); with the slide off each stays at `Player.station`. `Game.target_bounds` (from `_reachable_bounds`) keeps target spawning and bouncing where every player can aim within `AIM_LIMIT`, so moving blasters or resizing the arena never makes targets unhittable. `SOLO_EDGE` overrides the edge in solo mode. `HUB_NAMES` lists the Bluetooth hub names in player order. The per-player lists (`PLAYERS`, `LASER_*`, `KEYMAPS`, `HUB_NAMES`) are all in player order, so a new player needs an entry in each.
 
 **Hardware path:**
 - `hub/blaster_hub.py` is MicroPython that runs **on the hub**, not the PC (Pybricks API only). The PC downloads and starts it automatically on connect. It prints `slide_deg turn_deg force_tenths_N` lines on change (up to 100/s), plus a heartbeat every 200 ms. Angles are zeroed at program start, so the blaster must begin at its home pose. Motor/sensor ports (slide B, turn F, force D) are set at the top of this file; if you change them, update the comment there and the README's wiring step too.

@@ -43,7 +43,7 @@ class KeyMap:
         return f"{name(self.slide_neg)} / {name(self.slide_pos)} aim    {name(self.fire)} fire"
 
 
-# One keymap per player, in player order (P1 bottom, P2 top). Both players use
+# One keymap per player, in player order (P1 left, P2 right, both on the bottom). Both players use
 # horizontal tracks, so the slide keys move the blaster left and right on screen.
 KEYMAPS = [
     KeyMap(pygame.K_a, pygame.K_d, pygame.K_q, pygame.K_e, pygame.K_s,
