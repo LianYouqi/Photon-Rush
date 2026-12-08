@@ -59,9 +59,13 @@ Modes are listed in `MODES` in `game/config.py`.
   `game/config.py`, save, and press **F5**. New targets use the new settings. If the file
   has a mistake, the game says so and keeps the old settings. From code:
   `game.set_target_type("small", points=500)`, `game.spawn_target("big")`, `game.set_ramp(...)`.
-- **Arena:** a 16:9 window (1600 x 900, scaled to fit the screen; F11 for fullscreen). The
-  arena spans the full width, with the timer above it and the score cards below, each card
-  centred under its player's blaster.
+- **Arena:** the window is 900 high and its width matches your screen's shape
+  (`ASPECT = "auto"` in `game/config.py`: 1440 x 900 on a 16:10 laptop, 1600 x 900 on a
+  16:9 monitor), so fullscreen (F11) fills the screen with no black bars. Set `ASPECT` to a
+  number such as `16 / 9` to fix the shape instead. If the window is bigger than the
+  screen, it shrinks to fit (the picture is scaled, nothing is cut off), and you can drag it
+  to any size. The arena spans the full width, with the timer above it and the score cards
+  below, each card centred under its player's blaster.
 - **Solo (default):** one shooter and seven targets. The game-over screen shows
   points, targets hit, shots and accuracy.
 - **Two players (`--players 2`):** both blasters on the bottom edge, side by side and

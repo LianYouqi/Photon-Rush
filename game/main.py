@@ -1,9 +1,14 @@
 """Entry point: python -m game [--players N] [--time SECONDS] [--input keyboard|hub]"""
 
 import argparse
+import os
 import runpy
+import warnings
 
-import pygame
+# Smooth (not blocky) scaling when the window is shrunk or enlarged to fit the screen.
+os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
+
+import pygame  # noqa: E402  (must come after the scaling setting above)
 
 from input.controller import KEYMAPS, LASER_KEYS, KeyboardController
 from input.hub_controller import HubController, load_calibration
@@ -133,6 +138,50 @@ class App:
         self.audio.close()
 
 
+ASPECT_RANGE = (4 / 3, 2.4)     # keep the layout sensible even on very square or very wide screens
+
+
+def apply_aspect():
+    """Set the window and arena width from config.ASPECT: width = WINDOW_H x ratio.
+    Must run after pygame.init() and before anything is created. Returns the ratio used."""
+    ratio = None
+    if C.ASPECT == "auto":
+        try:
+            w, h = pygame.display.get_desktop_sizes()[0]
+            ratio = w / h
+        except (pygame.error, IndexError, ZeroDivisionError):
+            pass
+    else:
+        try:
+            ratio = float(C.ASPECT)
+        except (TypeError, ValueError):
+            print(f"ASPECT must be \"auto\" or a number like 16/9, got {C.ASPECT!r}; using the fallback")
+    ratio = min(ASPECT_RANGE[1], max(ASPECT_RANGE[0], ratio or C.ASPECT_FALLBACK))
+    C.WINDOW_W = round(C.WINDOW_H * ratio)
+    C.ARENA_W = C.WINDOW_W
+    return ratio
+
+
+def fit_window():
+    """If the window is bigger than the screen, shrink it to fit (keeping its shape) and centre
+    it. The game still draws at its full size; the graphics card scales the picture."""
+    try:
+        with warnings.catch_warnings():   # works in this pygame-ce, but it warns about future changes
+            warnings.simplefilter("ignore", DeprecationWarning)
+            win = pygame.Window.from_display_module()
+        dw, dh = pygame.display.get_desktop_sizes()[0]
+    except (AttributeError, pygame.error, IndexError):
+        return
+    # pygame's SCALED mode sets the window's minimum size to the game's size, which silently
+    # blocks shrinking it. Lower it, so the window can fit the screen and be dragged smaller.
+    win.minimum_size = (C.WINDOW_W // 4, C.WINDOW_H // 4)
+    max_w, max_h = dw - 40, dh - 110     # leave room for the taskbar and the window's title bar
+    scale = min(1.0, max_w / C.WINDOW_W, max_h / C.WINDOW_H)
+    if scale < 1.0:
+        win.size = (int(C.WINDOW_W * scale), int(C.WINDOW_H * scale))
+        win.position = pygame.WINDOWPOS_CENTERED
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
     parser.add_argument("--players", type=int, default=1, choices=sorted({m[1] for m in C.MODES}),
@@ -144,7 +193,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     pygame.init()
+    apply_aspect()
+    # SCALED: the game always draws at WINDOW_W x WINDOW_H and the picture is scaled to whatever
+    # size the window is (letterboxed if you drag it to another shape; F11 = fullscreen).
     screen = pygame.display.set_mode((C.WINDOW_W, C.WINDOW_H), pygame.SCALED | pygame.RESIZABLE, vsync=1)
+    fit_window()
     pygame.display.set_caption("Tabletop Laser Arena")
     clock = pygame.time.Clock()
     app = App(screen, args.players, args.time, args.input)

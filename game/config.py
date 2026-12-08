@@ -1,13 +1,20 @@
 """Tunable constants. Distances are in logical pixels."""
 
-# Window: 16:9, the shape of most monitors and projectors (it is scaled to fit the real screen;
-# F11 for fullscreen). The arena spans the full width, between a strip at the top for the title
-# and timer and a strip at the bottom for the score cards.
-WINDOW_W, WINDOW_H = 1600, 900
+# Window. Its height is fixed and its width is WINDOW_H x ASPECT:
+#   "auto"  match the shape of the screen the game opens on, so it fills it with no black bars
+#           (1440 x 900 on a 16:10 laptop, 1600 x 900 on a 16:9 projector)
+#   16/9 or 16/10 (or any number)  the same shape on every screen
+# Either way the window is shrunk to fit if the screen is too small, and F11 goes fullscreen.
+# The arena spans the full width, between a strip at the top for the title and timer and a
+# strip at the bottom for the score cards.
+ASPECT = "auto"
+ASPECT_FALLBACK = 16 / 10      # used if the screen size cannot be read
+WINDOW_H = 900
+WINDOW_W = round(WINDOW_H * ASPECT_FALLBACK)   # replaced at startup from ASPECT (game/main.py)
 HEADER_H = 70                  # strip above the arena
 FOOTER_H = 100                 # strip below the arena (score cards)
 ARENA_X, ARENA_Y = 0, HEADER_H                 # top-left of the arena in the window
-ARENA_W = WINDOW_W                             # full width
+ARENA_W = WINDOW_W                             # full width (also replaced at startup)
 ARENA_H = WINDOW_H - HEADER_H - FOOTER_H       # 730
 
 # Game modes shown on the menu: (name, number of players, one-line description).
