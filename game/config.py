@@ -67,6 +67,7 @@ EDGE_MARGIN = 40               # keeps blasters off the arena corners
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
 SFX_VOLUME = 0.8               # 0.0 - 1.0
 MUSIC_VOLUME = 0.5             # 0.0 - 1.0
+MUSIC_FADE_SECONDS = 1.5       # music fades out when a round starts and fades back in when it ends (0 = cut)
 
 # Visual feedback
 EFFECTS = True                 # particles, popups, screen shake, flashes

@@ -67,17 +67,23 @@ class AudioManager:
 
     # ---- music ---------------------------------------------------------
     def play_music(self, name):
+        """Switch to the named track, looping. The old track fades out and the new one fades in
+        over MUSIC_FADE_SECONDS; with no file for the name (e.g. no round music), it just fades out."""
         if not self.enabled or name == self._music_name:
             return
         self._music_name = name
+        fade_ms = max(0, int(C.MUSIC_FADE_SECONDS * 1000))
         path = assets.find_music(name) if name else None
         if path is None:
-            pygame.mixer.music.stop()
+            if fade_ms:
+                pygame.mixer.music.fadeout(fade_ms)   # does not block: the game keeps running
+            else:
+                pygame.mixer.music.stop()
             return
         try:
             pygame.mixer.music.load(str(path))
             pygame.mixer.music.set_volume(0.0 if self.muted else C.MUSIC_VOLUME)
-            pygame.mixer.music.play(-1)
+            pygame.mixer.music.play(-1, fade_ms=fade_ms)
         except pygame.error as exc:
             print(f"Could not play music {path.name}: {exc}")
 
