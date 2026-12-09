@@ -8,7 +8,7 @@ Right now the game runs with one shooter and keyboard controls, so it can be bui
 
 ```powershell
 .\.venv\Scripts\python.exe -m game                          # starts on the menu with Solo selected
-.\.venv\Scripts\python.exe -m game --players 2 --time 30    # starts on Two Players, 30 s round
+.\.venv\Scripts\python.exe -m game --players 2 --time 30    # starts on Double (2 players), 30 s round
 ```
 
 Use the `.venv` Python (3.14), which has the dependencies installed. Run it as a

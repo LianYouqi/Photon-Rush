@@ -21,7 +21,7 @@ ARENA_H = WINDOW_H - HEADER_H - FOOTER_H       # 730
 # Add a line here to add a menu entry; the number of players must not exceed len(PLAYERS).
 MODES = [
     ("Solo", 1, "Hit as many targets as you can before time runs out"),
-    ("Two Players", 2, "Side by side: race each other for the same targets"),
+    ("Double", 2, "Two blasters side by side race for the same targets"),
 ]
 
 # Rules
@@ -71,7 +71,7 @@ MUSIC_FADE_SECONDS = 1.5       # music fades out when a round starts and fades b
 
 # Visual feedback
 EFFECTS = True                 # particles, popups, screen shake, flashes
-SHAKE_SHOT = 2                 # screen shake strength (px) when firing
+SHAKE_SHOT = 10                # screen shake strength (px) when firing
 SHAKE_HIT = 5                  # ... when a target is hit
 SHAKE_DECAY = 30               # how fast shake dies down (px/s)
 

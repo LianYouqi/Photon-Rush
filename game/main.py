@@ -1,4 +1,4 @@
-"""Entry point: python -m game [--players N] [--time SECONDS] [--input keyboard|hub]"""
+﻿"""Entry point: python -m game [--players N] [--time SECONDS] [--input keyboard|hub]"""
 
 import argparse
 import os
@@ -185,7 +185,7 @@ def fit_window():
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
     parser.add_argument("--players", type=int, default=1, choices=sorted({m[1] for m in C.MODES}),
-                        help="game mode to start on: 1 = solo (default), 2 = two players. "
+                        help="game mode to start on: 1 = solo (default), 2 = Double (two players). "
                              "You can change it on the menu.")
     parser.add_argument("--time", type=float, default=C.ROUND_SECONDS, help="round length in seconds")
     parser.add_argument("--input", choices=["keyboard", "hub"], default="keyboard",

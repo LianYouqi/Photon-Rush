@@ -277,39 +277,97 @@ class Renderer:
         self.overlay.fill((8, 11, 20, 215))
         self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
 
+    def wrap(self, s, size, width):
+        """Split s into lines that fit width pixels at this font size."""
+        lines, line = [], ""
+        for word in s.split():
+            trial = f"{line} {word}".strip()
+            if line and self.font(size).size(trial)[0] > width:
+                lines.append(line)
+                line = word
+            else:
+                line = trial
+        return lines + [line] if line else lines
+
     def draw_ready(self, game):
+        """The start menu: title, one card per game mode, and the ENTER box."""
         self._dim_arena()
-        cx = C.ARENA_X + C.ARENA_W // 2
-        self.text("LASER ARENA", 64, TEXT, center=(cx, C.ARENA_Y + 110))
+        cx, top = C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y
+        colors = [p[1] for p in C.PLAYERS]
 
-        # Mode selector: one card per game mode, the chosen one highlighted
+        # Title: small spaced subtitle, big name, and a laser line underneath
+        self.text("T A B L E T O P", 22, DIM, center=(cx, top + 62))
+        title = self.text("LASER ARENA", 92, TEXT, center=(cx, top + 122))
+        self.draw_title_laser(title.left + 10, title.right - 10, top + 180, colors)
+
+        # Mode cards, the chosen one lit up in an accent colour and lifted slightly
         n = len(C.MODES)
-        w, h, gap = 250, 70, 20
+        w, h, gap = 360, 200, 40
         x = cx - (n * w + (n - 1) * gap) // 2
-        y = C.ARENA_Y + 200
-        for i, (name, _players, _blurb) in enumerate(C.MODES):
-            card = pygame.Rect(x, y, w, h)
+        for i, (name, players, blurb) in enumerate(C.MODES):
             chosen = i == self._mode_index
-            pygame.draw.rect(self.screen, (34, 44, 70) if chosen else PANEL, card, border_radius=14)
-            pygame.draw.rect(self.screen, TEXT if chosen else BORDER, card, 3 if chosen else 1, border_radius=14)
-            self.text(name, 28, TEXT if chosen else DIM, center=card.center)
+            card = pygame.Rect(x, top + 228 - (6 if chosen else 0), w, h)
+            accent = colors[min(players, len(colors)) - 1]   # Solo: P1's colour, Double: P2's
+            if chosen:   # soft glow behind the chosen card
+                glow = card.inflate(16, 16)
+                pygame.draw.rect(self.screen, lerp(BG, accent, 0.35), glow, border_radius=24)
+            pygame.draw.rect(self.screen, (32, 41, 64) if chosen else PANEL, card, border_radius=18)
+            pygame.draw.rect(self.screen, lighten(accent, 0.2) if chosen else BORDER, card,
+                             3 if chosen else 1, border_radius=18)
+            # one blaster icon per player, in each player's colour and shape
+            icons = C.PLAYERS[:players]
+            span = 56
+            ix = card.centerx - (len(icons) - 1) * span // 2
+            for _pname, color, shape, _edge in icons:
+                c = color if chosen else lerp(color, PANEL, 0.45)
+                pygame.draw.line(self.screen, lighten(c, 0.6), (ix, card.top + 58), (ix, card.top + 30), 7)
+                draw_shape(self.screen, shape, c, (ix, card.top + 62), 18, facing=-90)
+                ix += span
+            self.text(name.upper(), 38, TEXT if chosen else DIM, center=(card.centerx, card.top + 116))
+            for k, line in enumerate(self.wrap(blurb, 18, w - 48)):
+                self.text(line, 18, DIM if chosen else lerp(DIM, PANEL, 0.4),
+                          center=(card.centerx, card.top + 154 + k * 24))
             x += w + gap
-        self.text(C.MODES[self._mode_index][2], 22, DIM, center=(cx, y + h + 34))
-        if n > 1:
-            self.text("Left / Right: change mode", 18, DIM, center=(cx, y + h + 68))
+        if n > 1:   # arrows either side of the cards
+            pulse = 0.5 + 0.5 * math.sin(self.t * 4)
+            arrow = lerp(DIM, TEXT, pulse)
+            half = (n * w + (n - 1) * gap) // 2 + 34
+            for side in (-1, 1):
+                ax, ay = cx + side * half, top + 322
+                pygame.draw.polygon(self.screen, arrow,
+                                    [(ax + side * 12, ay), (ax - side * 6, ay - 16), (ax - side * 6, ay + 16)])
 
-        y += h + 130
-        for p in game.players:
-            draw_shape(self.screen, p.shape, p.color, (cx - 330, y), 12)
-            self.text(p.name, 22, p.color, midleft=(cx - 300, y))
-            self.text(KEYMAPS[p.idx].describe(C.SLIDE), 20, TEXT, midleft=(cx - 240, y))
-            y += 44
+        # Controls for the chosen mode, one line
+        hints = "      ".join(f"{p.name}  {KEYMAPS[p.idx].describe(C.SLIDE)}" for p in game.players)
+        self.text(hints, 18, DIM, center=(cx, top + 462))
         if C.LASER_SIZE_KEYS:
             keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, LASER_KEYS))
-            self.text(f"Laser size (shrink / grow)   {keys}", 18, DIM, center=(cx, y + 6))
-        self.draw_target_legend(game, cx, y + 56)
-        if int(self.t * 1.5) % 2 == 0:
-            self.text("Press ENTER to start", 34, TEXT, center=(cx, C.ARENA_Y + C.ARENA_H - 110))
+            self.text(f"Laser size (shrink / grow)   {keys}", 16, lerp(DIM, BG, 0.3), center=(cx, top + 488))
+
+        # The ENTER box: a steady box whose border breathes, so it reads as "the next step"
+        box = pygame.Rect(0, 0, 440, 72)
+        box.center = (cx, top + 560)
+        pulse = 0.5 + 0.5 * math.sin(self.t * 3)
+        pygame.draw.rect(self.screen, (32, 41, 64), box, border_radius=36)
+        pygame.draw.rect(self.screen, lerp(BORDER, TEXT, pulse), box, 3, border_radius=36)
+        self.text("Press ENTER to play", 32, TEXT, center=box.center)
+        self.text("Left / Right to choose a mode", 16, DIM, center=(cx, box.bottom + 22))
+
+        self.draw_target_legend(game, cx, top + 668)
+
+    def draw_title_laser(self, x0, x1, y, colors):
+        """A thin beam under the title, fading between the player colours, with a bright spark
+        that sweeps along it."""
+        steps = 48
+        for i in range(steps):
+            t = i / (steps - 1)
+            c = lerp(colors[0], colors[-1], t)
+            xa, xb = x0 + (x1 - x0) * i / steps, x0 + (x1 - x0) * (i + 1) / steps
+            pygame.draw.line(self.screen, lerp(BG, c, 0.35), (xa, y), (xb, y), 9)   # glow
+            pygame.draw.line(self.screen, c, (xa, y), (xb, y), 3)
+        s = (self.t * 0.45) % 1.0
+        sx = x0 + (x1 - x0) * s
+        pygame.draw.circle(self.screen, lighten(lerp(colors[0], colors[-1], s), 0.7), (int(sx), y), 5)
 
     def draw_target_legend(self, game, cx, y):
         """One bullseye per target type that can appear, at its relative size, with its points."""
