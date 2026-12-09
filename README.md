@@ -37,7 +37,8 @@ slide step. **Q / E** and **U / O** also aim. With `SLIDE = True`, A / D and J /
 
 ## What the game does
 
-The start screen is a menu: pick a game mode with the arrow keys and press Enter. After a
+The start screen is a menu: pick a game mode (Solo or Double) with the arrow keys and press
+Enter. A third card, Tutorial, is a placeholder and does nothing yet. After a
 round, Enter plays the same mode again and Tab goes back to the menu to change it.
 Modes are listed in `MODES` in `game/config.py`.
 

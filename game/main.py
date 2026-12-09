@@ -57,11 +57,17 @@ class App:
         self.effects = Effects()
 
     @property
+    def tutorial_selected(self):
+        """The Tutorial card sits after the game modes on the menu (it does nothing yet)."""
+        return self.mode_index == len(C.MODES)
+
+    @property
     def mode(self):
-        return C.MODES[self.mode_index]
+        return C.MODES[min(self.mode_index, len(C.MODES) - 1)]
 
     def _new_game(self):
-        return Game(self.mode[1], self.round_seconds)
+        players = 1 if self.tutorial_selected else self.mode[1]
+        return Game(players, self.round_seconds)
 
     def controller(self, i):
         if i not in self.controllers:
@@ -69,10 +75,11 @@ class App:
         return self.controllers[i]
 
     def change_mode(self, step):
-        """Menu only: select the previous (-1) or next (+1) game mode and set up a fresh game."""
-        if self.game.phase != "ready" or len(C.MODES) < 2:
+        """Menu only: select the previous (-1) or next (+1) menu card (the game modes, then
+        Tutorial) and set up a fresh game."""
+        if self.game.phase != "ready":
             return
-        self.mode_index = (self.mode_index + step) % len(C.MODES)
+        self.mode_index = (self.mode_index + step) % (len(C.MODES) + 1)
         self.game = self._new_game()
 
     def handle_key(self, key):
@@ -81,6 +88,8 @@ class App:
             self.audio.toggle_mute()
         elif key == pygame.K_F5:
             self.reload_target_settings()
+        elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase == "ready" and self.tutorial_selected:
+            pass   # the tutorial is not built yet; the menu box says "coming soon"
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase != "playing":
             self.game.start()
         elif key in (pygame.K_LEFT, pygame.K_UP):
