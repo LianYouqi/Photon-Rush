@@ -82,8 +82,10 @@ Modes are listed in `MODES` in `game/config.py`.
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
-- **Feedback:** hit bursts in the target's color, "+points" popups, screen shake and flashes. Sound effects
-  and music are wired in and play automatically once files are added to `assets/`.
+- **Feedback:** hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
+  and music are wired in and play automatically when their files are in `assets/`. Present so far:
+  the laser shot (`sounds/shot.wav`) and the round music (`music/round.mp3`). The other sounds and
+  the menu music are still missing, so those moments are silent (names in `assets/README.md`).
 
 ## Settings
 
@@ -182,12 +184,12 @@ aiming will feel laggy and USB is worth trying.
 
 Done:
 - [x] Game: arena, solo target practice, multiplayer target race, timer and scoring (playable on the keyboard)
-- [x] Feedback: aim guide, visual effects, audio system (no sound files yet)
+- [x] Feedback: aim guide, visual effects, audio system, shot sound and round music
 - [x] Blaster input: Bluetooth connection, calibration tool and live monitor; a real hub streams readings
 
 Next:
 - [ ] Calibrate and play with the physical blaster; measure delay while it moves
-- [ ] Finish the blaster and track; add sound files
+- [ ] Finish the blaster and track; add the remaining sound files
 
 Later:
 - [ ] Build the second blaster and integrate both (test two Bluetooth connections at once)
