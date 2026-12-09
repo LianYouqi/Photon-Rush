@@ -1,4 +1,4 @@
-# Tabletop Laser Arena
+﻿# Tabletop Laser Arena
 
 One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
@@ -84,8 +84,8 @@ Modes are listed in `MODES` in `game/config.py`.
   end ring turns white when it would hit.
 - **Feedback:** hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
   and music are wired in and play automatically when their files are in `assets/`. Present so far:
-  the laser shot (`sounds/shot.wav`) and the round music (`music/round.mp3`). The other sounds and
-  the menu music are still missing, so those moments are silent (names in `assets/README.md`).
+  the laser shot (`sounds/shot.wav`) and the menu music (`music/menu.mp3`). The other sounds and
+  the round music are still missing, so those moments are silent (names in `assets/README.md`).
 
 ## Settings
 
@@ -184,7 +184,7 @@ aiming will feel laggy and USB is worth trying.
 
 Done:
 - [x] Game: arena, solo target practice, multiplayer target race, timer and scoring (playable on the keyboard)
-- [x] Feedback: aim guide, visual effects, audio system, shot sound and round music
+- [x] Feedback: aim guide, visual effects, audio system, shot sound and menu music
 - [x] Blaster input: Bluetooth connection, calibration tool and live monitor; a real hub streams readings
 
 Next:
