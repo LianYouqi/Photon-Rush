@@ -1,6 +1,7 @@
 """Drawing for the arena, HUD and overlays."""
 
 import math
+import random
 
 import pygame
 
@@ -228,15 +229,73 @@ class Renderer:
                              (c[0] + math.cos(a) * r1, c[1] + math.sin(a) * r1), 3)
 
     def draw_beam(self, b):
-        f = 1.0 - b.age / C.BEAM_SECONDS
-        p0, p1 = self.to_screen(b.x0, b.y0), self.to_screen(b.x1, b.y1)
+        """A shot: the beam shoots out from the muzzle (BEAM_GROW_SECONDS), then flickers as it
+        fades. Only the drawing is animated: the hit was already decided when the shot fired."""
+        if C.BEAM_SECONDS <= 0:
+            return
+        grow_time = max(1e-6, min(C.BEAM_GROW_SECONDS, C.BEAM_SECONDS * 0.9))
+        grow = min(1.0, b.age / grow_time)                          # 0 -> 1 while extending
+        f = 1.0 - max(0.0, b.age - grow_time) / (C.BEAM_SECONDS - grow_time)   # 1 -> 0 while fading
+        if f <= 0:
+            return
+        x0, y0 = self.to_screen(b.x0, b.y0)
+        x1, y1 = self.to_screen(b.x1, b.y1)
+        head = (x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow)      # how far the beam has reached
+        p0 = (x0, y0)
+
+        # Shimmer: width and brightness jitter a little every frame, like live energy.
+        s = C.BEAM_SHIMMER
+        jitter = 1.0 + random.uniform(-s, s)
+        glow_f = min(1.0, f * (1.0 + random.uniform(-s, s) * 0.6))
         w = max(1, round(b.width))                  # the beam itself = its hitbox width
-        pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * f), p0, p1, w + 8)   # glow
-        pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, p1, w)        # beam
-        pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), f), p0, p1, max(2, w // 3))  # hot core
+        pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * glow_f), p0, head, max(1, round((w + 8) * jitter)))
+        pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, head, w)
+        pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), glow_f), p0, head,
+                         max(2, round(w / 3 * (1.0 + random.uniform(-s, s)))))   # hot core
+
+        if grow < 1.0:   # bright tip while the beam is still travelling out
+            pygame.draw.circle(self.screen, (255, 255, 255), (int(head[0]), int(head[1])), max(3, w // 2 + 2))
+            return
+        settle = 1 - f   # 0 when the beam has just landed, 1 when it is gone
         if b.hit and not b.pierce:   # a piercing beam ends at the wall; its pops mark the hits
-            pygame.draw.circle(self.screen, lerp(BG, lighten(b.color), f), p1,
-                               int(w / 2 + 14 + 22 * (1 - f)), 3)
+            pygame.draw.circle(self.screen, lerp(BG, lighten(b.color), f), (x1, y1),
+                               int(w / 2 + 14 + 22 * settle), 3)
+        else:
+            self.draw_wall_sparks(b, (x1, y1), (x1 - x0, y1 - y0), settle, f)
+
+    def draw_wall_sparks(self, b, end, direction, settle, f):
+        """Short sparks bouncing back off the wall where a beam ended. The angles are fixed per
+        beam (seeded by where it ended) so they do not jump around between frames."""
+        dx, dy = direction
+        length = math.hypot(dx, dy)
+        if length == 0:
+            return
+        back = math.atan2(-dy, -dx)                   # pointing back toward the shooter
+        rng = random.Random(hash((round(b.x1), round(b.y1), b.shooter)))
+        size = C.WALL_SPARK_SIZE
+        ex, ey = int(end[0]), int(end[1])
+        # Keep the burst inside the arena: it must not spill into the header or score strip.
+        old_clip = self.screen.get_clip()
+        self.screen.set_clip(pygame.Rect(C.ARENA_X, C.ARENA_Y, C.ARENA_W, C.ARENA_H))
+        # Impact flash: a soft glow and a white-hot dot at the wall, gone in the first third.
+        flash = 1.0 - min(1.0, settle * 3.0)
+        if flash > 0:
+            pygame.draw.circle(self.screen, lerp(BG, b.color, 0.3 * flash), (ex, ey), int(18 * size))
+            pygame.draw.circle(self.screen, lerp(BG, lighten(b.color, 0.5), 0.6 * flash), (ex, ey), int(10 * size))
+            pygame.draw.circle(self.screen, lerp(BG, (255, 255, 255), flash), (ex, ey), max(2, int(5 * size)))
+        # Sparks flying back off the wall: they shoot out fast, then slow down and fade.
+        spread = 1.0 - (1.0 - settle) ** 2               # ease-out
+        glow = lerp(BG, b.color, 0.5 * f)
+        core = lerp(BG, lighten(b.color, 0.6), f)
+        for _ in range(C.WALL_SPARKS):
+            a = back + rng.uniform(-1.35, 1.35)
+            reach = rng.uniform(26, 60) * size
+            r0, r1 = reach * 0.75 * spread, reach * (0.45 + 0.75 * spread)
+            p_from = (end[0] + math.cos(a) * r0, end[1] + math.sin(a) * r0)
+            p_to = (end[0] + math.cos(a) * r1, end[1] + math.sin(a) * r1)
+            pygame.draw.line(self.screen, glow, p_from, p_to, max(2, round(5 * size)))
+            pygame.draw.line(self.screen, core, p_from, p_to, max(1, round(2 * size)))
+        self.screen.set_clip(old_clip)
 
     def draw_blaster(self, p: Player):
         pos = self.to_screen(*p.pos)
