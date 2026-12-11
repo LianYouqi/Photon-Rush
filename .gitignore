@@ -5,3 +5,4 @@ venv/
 .vscode/
 *.log
 calibration.json
+leaderboard.json

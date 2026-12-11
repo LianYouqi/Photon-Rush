@@ -70,6 +70,13 @@ BODY_RADIUS = 22
 AIM_LIMIT = 80                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
+# Leaderboard: the best scores of each game mode, saved in leaderboard.json (not committed:
+# it belongs to this computer). After a round, a player who makes the list types initials.
+# L on the menu shows it; the results screen shows it after every round.
+LEADERBOARD = True
+LEADERBOARD_SIZE = 10          # scores kept per mode
+LEADERBOARD_NAME_LEN = 3       # letters in a name (arcade-style initials)
+
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
 SFX_VOLUME = 0.8               # 0.0 - 1.0
 MUSIC_VOLUME = 0.5             # 0.0 - 1.0

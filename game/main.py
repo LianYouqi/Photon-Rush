@@ -16,6 +16,7 @@ from input.hub_controller import HubController, HubLink, calibration_key, load_c
 from . import config as C
 from .audio import AudioManager
 from .effects import Effects
+from .leaderboard import NAME_CHARS, Leaderboard, clean_name
 from .model import Game, check_ability_type
 from .render import Renderer
 
@@ -55,6 +56,13 @@ class App:
         self.controllers = {}
         self.links = {}          # hub name -> HubLink, shared by the players on that hub
         self.paused = False      # P during a round: everything stops until P is pressed again
+        # Leaderboard: after a round, players who made the list type initials one at a time.
+        self.board = Leaderboard() if C.LEADERBOARD else None
+        self.board_open = False  # menu: L shows the leaderboard of the chosen mode
+        self.naming = []         # players still to type their initials, best first
+        self.typed = ""          # initials typed so far for naming[0]
+        self.new_entries = []    # entries saved after the last round (highlighted)
+        self._round_scored = False
         self.game = self._new_game()
         self.renderer = Renderer(screen)
         self.audio = AudioManager()
@@ -86,8 +94,48 @@ class App:
         self.mode_index = (self.mode_index + step) % (len(C.MODES) + 1)
         self.game = self._new_game()
 
-    def handle_key(self, key):
+    # ---- leaderboard -----------------------------------------------------
+    def _round_over(self):
+        """The round just ended: queue everyone who made the leaderboard to type initials."""
+        self.new_entries, self.typed = [], ""
+        if self.board:
+            self.naming = [p for p in self.game.ranking() if self.board.qualifies(self.mode[0], p.score)]
+
+    def _type_initials(self, key, text):
+        """Keys while a player is typing initials: letters/digits, Backspace, Enter to save."""
+        if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+            p = self.naming.pop(0)
+            entry = self.board.add(self.mode[0], clean_name(self.typed, p.name), p.score, p.targets, p.accuracy)
+            if entry:
+                self.new_entries.append(entry)
+            self.typed = ""
+            # A teammate's new score may have pushed the next one off the list.
+            self.naming = [q for q in self.naming if self.board.qualifies(self.mode[0], q.score)]
+        elif key == pygame.K_BACKSPACE:
+            self.typed = self.typed[:-1]
+        elif text and len(self.typed) < C.LEADERBOARD_NAME_LEN and text.upper() in NAME_CHARS:
+            self.typed += text.upper()
+
+    def board_view(self):
+        """What the renderer needs to draw the leaderboard, or None with the leaderboard off."""
+        if not self.board:
+            return None
+        mode = self.mode[0]
+        entries = self.board.top(mode)
+        naming = None
+        if self.naming:
+            p = self.naming[0]
+            rank = 1 + sum(1 for e in entries if e["score"] >= p.score)
+            naming = (p, self.typed, rank, len(self.naming) - 1)
+        return {"mode": mode, "entries": entries, "new": [id(e) for e in self.new_entries],
+                "open": self.board_open, "naming": naming}
+
+    def handle_key(self, key, text=""):
+        """`text` is the character the key types (pygame's event.unicode), used for initials."""
         phase = self.game.phase
+        if self.naming and phase == "over":
+            self._type_initials(key, text)
+            return
         if key == pygame.K_p and phase == "playing":
             self.set_paused(not self.paused)
         elif key == pygame.K_m:
@@ -99,7 +147,10 @@ class App:
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase == "ready" and self.tutorial_selected:
             pass   # the tutorial is not built yet; the menu box says "coming soon"
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase != "playing":
+            self.board_open = False
             self.game.start()
+        elif key == pygame.K_l and phase == "ready" and self.board:
+            self.board_open = not self.board_open
         elif key in (pygame.K_LEFT, pygame.K_UP):
             self.change_mode(-1)
         elif key in (pygame.K_RIGHT, pygame.K_DOWN):
@@ -155,6 +206,12 @@ class App:
                 self.renderer.draw(game, 0.0, self.effects, self.mode_index, paused=True)
                 return
         game.update(dt, [self.controller(i).poll(dt) for i in range(len(game.players))])
+        if game.phase == "over" and not self._round_scored:
+            self._round_scored = True
+            self._round_over()
+        elif game.phase != "over":
+            self._round_scored = False
+        self.renderer.board = self.board_view()
         self.audio.update(game)
         self.audio.handle(game.events)
         self.effects.handle(game.events, game)
@@ -244,7 +301,7 @@ def main(argv=None):
                 elif event.key == pygame.K_F11:
                     pygame.display.toggle_fullscreen()
                 else:
-                    app.handle_key(event.key)
+                    app.handle_key(event.key, event.unicode)
         app.frame(dt)
         pygame.display.flip()
 

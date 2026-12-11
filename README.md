@@ -24,6 +24,8 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | Enter | start / restart a round |
 | Tab | results screen: back to the menu |
 | P | pause / resume a round |
+| L | menu: show / hide the leaderboard |
+| A-Z, 0-9, Backspace, Enter | after a high score: type your initials |
 | M | mute |
 | F5 | reload target settings from `game/config.py` |
 | F11 | fullscreen |
@@ -61,6 +63,12 @@ Modes are listed in `MODES` in `game/config.py`.
     random direction every fraction of a second.
 
   Tune them in `ABILITY_TYPES` in `game/config.py` (F5 reloads them).
+- **Leaderboard:** the top 10 scores of each mode (Solo and Double kept separately) are saved
+  in `leaderboard.json` (not committed; it belongs to this computer). After a round, anyone
+  who made the list types up to 3 initials on the keyboard and presses Enter (Enter alone
+  saves it as P1 / P2). The results screen shows the list with the new scores highlighted,
+  and L on the menu shows it any time. Delete `leaderboard.json` to reset it. Set in
+  `LEADERBOARD*` in `game/config.py`.
 - **Streak multiplier:** shots that hit in a row raise your multiplier (x2 after 3 hits,
   x3 after 6, up to x4), and each target scores its points times your multiplier. A shot
   that hits nothing resets it to x1, so aiming beats holding the trigger down. The score

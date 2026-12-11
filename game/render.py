@@ -75,6 +75,7 @@ class Renderer:
         self.overlay = pygame.Surface((C.ARENA_W + 2 * self.OVERLAY_PAD, C.ARENA_H + 2 * self.OVERLAY_PAD), pygame.SRCALPHA)
         self.t = 0.0
         self._notice, self._notice_until = "", 0.0
+        self.board = None   # leaderboard to show, set by App each frame (see App.board_view)
 
     def notify(self, message, seconds=2.5):
         """Show a short message at the top of the arena (e.g. after reloading settings)."""
@@ -104,6 +105,8 @@ class Renderer:
         self.draw_arena(game)
         if game.phase == "ready":
             self.draw_ready(game)
+            if self.board and self.board["open"]:
+                self.draw_board_screen()
         elif game.phase == "over":
             self.draw_over(game)
         elif paused:
@@ -502,7 +505,8 @@ class Renderer:
         else:
             pygame.draw.rect(self.screen, lerp(BORDER, TEXT, pulse), box, 3, border_radius=36)
             self.text("Press ENTER to play", 32, TEXT, center=box.center)
-        self.text("Left / Right to choose a mode", 16, DIM, center=(cx, box.bottom + 22))
+        hint = "Left / Right to choose a mode" + ("      L  leaderboard" if self.board else "")
+        self.text(hint, 16, DIM, center=(cx, box.bottom + 22))
 
         self.draw_target_legend(game, cx, top + 668)
 
@@ -549,9 +553,85 @@ class Renderer:
         self.text("PAUSED", 56, TEXT, midleft=(left + 44 + 18, cy - 27))
         self.text("Press P to resume", 24, DIM, center=(cx, cy + 40))
 
+    # ---- leaderboard -----------------------------------------------------
+    def draw_leaderboard(self, rect, mode, entries, new_ids=(), rows=None):
+        """A panel listing the top scores: rank, name, points, targets and accuracy.
+        Entries in new_ids (just saved) are highlighted."""
+        rows = rows or C.LEADERBOARD_SIZE
+        pygame.draw.rect(self.screen, PANEL, rect, border_radius=18)
+        pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=18)
+        self.text(f"{mode.upper()} LEADERBOARD", 22, TEXT, midtop=(rect.centerx, rect.top + 16))
+        row_h = (rect.height - 70) / rows
+        y = rect.top + 58 + row_h / 2
+        if not entries:
+            self.text("No scores yet. Be the first!", 18, DIM, center=(rect.centerx, rect.top + 110))
+        for i in range(rows):
+            if i < len(entries):
+                e = entries[i]
+                new = id(e) in new_ids
+                if new:   # the score that was just set
+                    glow = 0.5 + 0.5 * math.sin(self.t * 5)
+                    band = pygame.Rect(rect.x + 10, int(y - row_h / 2) + 2, rect.width - 20, int(row_h) - 4)
+                    pygame.draw.rect(self.screen, lerp(PANEL, (255, 196, 0), 0.25 + 0.2 * glow), band, border_radius=8)
+                gold = (255, 196, 0) if i == 0 else TEXT
+                self.text(f"{i + 1}.", 18, DIM, midright=(rect.x + 44, y))
+                self.text(e["name"], 20, gold, midleft=(rect.x + 56, y))
+                self.text(f"{e['score']:,}", 20, gold, midright=(rect.x + 210, y))
+                self.text(f"{e.get('targets', 0)} hit  {e.get('accuracy', 0)}%", 15, DIM,
+                          midright=(rect.right - 16, y + 1))
+            else:
+                self.text(f"{i + 1}.", 18, lerp(DIM, PANEL, 0.5), midright=(rect.x + 44, y))
+                self.text("---", 18, lerp(DIM, PANEL, 0.5), midleft=(rect.x + 56, y))
+            y += row_h
+
+    def draw_board_screen(self):
+        """Menu: L shows the chosen mode's leaderboard over the menu."""
+        self.overlay.fill((8, 11, 20, 250))
+        self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
+        rect = pygame.Rect(0, 0, 360, C.ARENA_H - 110)
+        rect.center = (C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y + C.ARENA_H // 2 - 14)
+        self.draw_leaderboard(rect, self.board["mode"], self.board["entries"])
+        self.text("Left / Right: other mode      L: close      Enter: play", 18, DIM,
+                  center=(rect.centerx, rect.bottom + 26))
+
+    def draw_naming(self):
+        """After a round: the player who made the leaderboard types initials."""
+        p, typed, rank, more = self.board["naming"]
+        self.overlay.fill((8, 11, 20, 170))
+        self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
+        cx, cy = C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y + C.ARENA_H // 2
+        box = pygame.Rect(0, 0, 520, 300)
+        box.center = (cx, cy)
+        pygame.draw.rect(self.screen, PANEL, box, border_radius=22)
+        pygame.draw.rect(self.screen, p.color, box, 3, border_radius=22)
+        self.text("NEW HIGH SCORE!", 40, (255, 196, 0), center=(cx, box.top + 46))
+        self.text(f"{p.name}   {points_label(p.score)}   #{rank} in {self.board['mode']}", 22, p.color,
+                  center=(cx, box.top + 94))
+        n, size, gap = C.LEADERBOARD_NAME_LEN, 62, 14
+        x = cx - (n * size + (n - 1) * gap) // 2
+        for i in range(n):   # one box per letter; the next one to type blinks
+            slot = pygame.Rect(x + i * (size + gap), box.top + 128, size, size + 10)
+            current = i == len(typed) and int(self.t * 2.5) % 2 == 0
+            pygame.draw.rect(self.screen, (32, 41, 64), slot, border_radius=10)
+            pygame.draw.rect(self.screen, TEXT if current else BORDER, slot, 3 if current else 1, border_radius=10)
+            if i < len(typed):
+                self.text(typed[i], 44, TEXT, center=slot.center)
+        self.text("Type your initials, then press Enter", 20, DIM, center=(cx, box.bottom - 56))
+        note = f"(then {self.board_next_name(more)})" if more else "Backspace to fix a letter"
+        self.text(note, 16, lerp(DIM, PANEL, 0.3), center=(cx, box.bottom - 28))
+
+    def board_next_name(self, more):
+        return "the next player" if more == 1 else f"{more} more players"
+
     def draw_over(self, game):
         self._dim_arena()
-        cx = C.ARENA_X + C.ARENA_W // 2
+        board = self.board
+        # With the leaderboard on, the results move left to make room for it on the right.
+        cx = C.ARENA_X + (int(C.ARENA_W * 0.34) if board else C.ARENA_W // 2)
+        if board:
+            rect = pygame.Rect(0, 0, 340, C.ARENA_H - 60)
+            rect.center = (C.ARENA_X + int(C.ARENA_W * 0.81), C.ARENA_Y + C.ARENA_H // 2)
+            self.draw_leaderboard(rect, board["mode"], board["entries"], board["new"])
         y = C.ARENA_Y + 140
         self.text("TIME!", 64, TEXT, center=(cx, y))
         if len(game.players) == 1:
@@ -576,6 +656,9 @@ class Renderer:
                 streak = f"   best streak {p.best_streak}" if C.STREAK else ""
                 self.text(f"{p.targets} hit   {p.accuracy}%{streak}", 20, DIM, midleft=(cx + 100, y + 2))
                 y += 50
+        if board and board["naming"]:   # typing initials comes first; no restart until it is done
+            self.draw_naming()
+            return
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA_H - 90))
         if len(C.MODES) > 1:
