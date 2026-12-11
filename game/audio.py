@@ -14,6 +14,7 @@ from . import config as C
 EVENT_SOUNDS = {
     "shot": "shot",
     "target": "target_pop",
+    "ability": "power_up",
     "round_start": "countdown",
     "round_end": "round_end",
 }

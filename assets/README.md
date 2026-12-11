@@ -12,6 +12,7 @@ its built-in look), so you can add files one at a time.
 | `target_pop` | a target is hit |
 | `countdown` | a round starts |
 | `round_end` | the timer reaches zero |
+| `power_up` | an ability target is hit |
 
 ## music/  (`.ogg` recommended; `.mp3` and `.wav` also work)
 

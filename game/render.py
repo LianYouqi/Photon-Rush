@@ -202,10 +202,10 @@ class Renderer:
             # A piercing shot runs to the wall: ring every target it would pop instead.
             for tg in game.aim_hits(p):
                 pygame.draw.circle(self.screen, TEXT, self.to_screen(tg.x, tg.y), int(tg.radius) + 5, 2)
-            pygame.draw.circle(self.screen, color, self.to_screen(x1, y1), max(5, round(p.laser_width / 2)), 2)
+            pygame.draw.circle(self.screen, color, self.to_screen(x1, y1), max(5, round(p.beam_width / 2)), 2)
         else:
             # Ring where the beam would end, as wide as this player's laser; white when it would hit.
-            ring = max(8 if will_hit else 5, round(p.laser_width / 2))
+            ring = max(8 if will_hit else 5, round(p.beam_width / 2))
             pygame.draw.circle(self.screen, TEXT if will_hit else color, self.to_screen(x1, y1), ring, 2)
 
     def draw_target(self, tg):
@@ -215,7 +215,51 @@ class Renderer:
         r = tg.radius * min(1.0, tg.age / 0.25)  # grow in when it appears
         if r < 2:
             return
-        draw_bullseye(self.screen, tg.color, self.to_screen(tg.x, tg.y), r)
+        if tg.ability:
+            self.draw_ability_target(tg, r)
+        else:
+            draw_bullseye(self.screen, tg.color, self.to_screen(tg.x, tg.y), r)
+
+    def draw_ability_target(self, tg, r):
+        """A power-up: a hexagon with its ability's icon, drawn with a glitch look. Just after a
+        teleport it leaves a fading ghost behind and splits into red / cyan copies for a moment."""
+        cx, cy = self.to_screen(tg.x, tg.y)
+        hexagon = lambda x, y, rr: [(x + rr * math.cos(math.pi / 3 * k + math.pi / 6),
+                                     y + rr * math.sin(math.pi / 3 * k + math.pi / 6)) for k in range(6)]
+        if tg.ghost is not None and tg.ghost_age < 0.25:      # where it just jumped from
+            gx, gy = self.to_screen(*tg.ghost)
+            pygame.draw.polygon(self.screen, lerp(BG, tg.color, 0.6 * (1 - tg.ghost_age / 0.25)),
+                                hexagon(gx, gy, r), 2)
+        glitchy = tg.glitch_distance > 0               # a power-up that does not glitch looks steady
+        fresh = tg.ghost is not None and tg.ghost_age < 0.12
+        split = 6 if fresh else (2 if glitchy and random.random() < 0.15 else 0)   # colour split: strong after a jump
+        if split:
+            for dx, c in ((-split, (255, 60, 90)), (split, (60, 230, 255))):
+                pygame.draw.polygon(self.screen, lerp(BG, c, 0.55), hexagon(cx + dx, cy, r), 3)
+        pygame.draw.polygon(self.screen, lerp(BG, tg.color, 0.35), hexagon(cx, cy, r))
+        pygame.draw.polygon(self.screen, lighten(tg.color, 0.3), hexagon(cx, cy, r), 3)
+        self.draw_ability_icon(tg.ability, (cx, cy), r * 0.55, TEXT)
+        if fresh or (glitchy and random.random() < 0.06):      # a torn scanline through it
+            band = pygame.Rect(cx - r, cy + random.randint(-int(r // 2), int(r // 2)), 2 * r, 4)
+            pygame.draw.rect(self.screen, lighten(tg.color, 0.5), band.move(random.choice((-8, 8)), 0))
+
+    def draw_ability_icon(self, ability, center, s, color):
+        """grow: an upright laser beam with arrows pushing out on both sides (the beam gets wider);
+        ricochet: a line bouncing off a wall."""
+        x, y = center
+        if ability == "grow":
+            beam = pygame.Rect(0, 0, max(3, round(s * 0.45)), round(s * 2))
+            beam.center = (round(x), round(y))
+            pygame.draw.rect(self.screen, color, beam, border_radius=max(1, beam.width // 3))
+            for d in (-1, 1):             # arrowheads pointing away from the beam
+                tip, base = x + d * s * 1.15, x + d * s * 0.5
+                pygame.draw.polygon(self.screen, color, [(tip, y), (base, y - s * 0.45), (base, y + s * 0.45)])
+        elif ability == "ricochet":
+            pts = [(x - s, y + s * 0.7), (x, y - s * 0.6), (x + s, y + s * 0.7)]
+            pygame.draw.lines(self.screen, color, False, pts, max(2, round(s / 4)))
+            pygame.draw.line(self.screen, color, (x - s * 0.6, y - s * 0.9), (x + s * 0.6, y - s * 0.9), 2)
+        else:
+            self.text("?", int(s * 2), color, center=center)
 
     def draw_pop(self, pop):
         prog = pop.age / C.POP_SECONDS
@@ -315,8 +359,8 @@ class Renderer:
 
     def draw_scores(self, game):
         n = len(game.players)
-        w, h, gap = 340, 56, 18
-        y = C.ARENA_Y + C.ARENA_H + 28          # below the blasters, which stick out under the arena
+        w, h, gap = 360, 56, 18
+        y = C.ARENA_Y + C.ARENA_H + 28         # below the blasters, which stick out under the arena
         lead = max(p.score for p in game.players)
         for p in game.players:
             # centred under the player's own blaster (kept inside the window)
@@ -332,8 +376,18 @@ class Renderer:
                 badge.midleft = (name.right + 10, name.centery)
                 pygame.draw.rect(self.screen, p.color, badge, border_radius=11)
                 self.text(f"x{p.multiplier}", 17, BG, center=badge.center)
-            self.text(f"laser {p.laser_width:g}px{'  pierce' if p.pierce else ''}", 15, DIM,
-                      midleft=(card.x + 56, card.centery + 13))
+            active = p.abilities if game.phase == "playing" else {}
+            pierce = "  pierce" if p.pierce and not active else ""   # make room for ability tags
+            info = self.text(f"laser {p.beam_width:g}px{pierce}", 15, DIM,
+                             midleft=(card.x + 56, card.centery + 13))
+            x = info.right + 8
+            for ability, left in active.items():   # each active ability: its icon and seconds left
+                color = game.ability_types.get(ability, {}).get("color", TEXT)
+                tag = pygame.Rect(x, info.centery - 9, 46, 18)
+                pygame.draw.rect(self.screen, lerp(PANEL, color, 0.35), tag, border_radius=9)
+                self.draw_ability_icon(ability, (tag.x + 11, tag.centery), 5, lighten(color, 0.5))
+                self.text(f"{math.ceil(left)}s", 14, TEXT, midleft=(tag.x + 21, tag.centery))
+                x = tag.right + 5
             self.text(f"{p.score:,}", 34, p.color, midright=(card.right - 18, card.centery))
 
     # ---- overlays ------------------------------------------------------

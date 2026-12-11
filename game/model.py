@@ -15,7 +15,7 @@ Angles are in degrees; positive is clockwise on screen.
 
 import math
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from input.controller import ControllerState
 
@@ -61,6 +61,16 @@ class Player:
     hit_shots: int = 0         # shots that touched at least one target
     streak: int = 0            # shots in a row that hit something; a miss resets it
     best_streak: int = 0       # longest streak this round
+    abilities: dict = field(default_factory=dict)   # active abilities: name -> seconds left
+
+    def has(self, ability):
+        return self.abilities.get(ability, 0) > 0
+
+    @property
+    def beam_width(self):
+        """The width the laser actually fires at: laser_width, plus the "grow" bonus while active."""
+        bonus = C.GROW_WIDTH_BONUS if self.has("grow") else 0
+        return min(C.LASER_WIDTH_MAX, self.laser_width + bonus)
 
     @property
     def pos(self):
@@ -120,6 +130,14 @@ class Target:
     color: tuple = (235, 64, 52)
     kind: str = "standard"      # its name in the game's target types
     age: float = 0.0
+    # Ability targets only (see config.ABILITY_TYPES); a normal target has ability None.
+    ability: str | None = None
+    duration: float = 0.0       # how long the ability lasts for whoever hits it
+    glitch_every: tuple = (0.0, 0.0)
+    glitch_distance: float = 0.0
+    glitch_timer: float = 0.0   # seconds until the next teleport
+    ghost: tuple | None = None  # (x, y) it last teleported from, for drawing
+    ghost_age: float = 0.0
 
 
 @dataclass
@@ -195,6 +213,33 @@ def check_target_type(name, props):
     }
 
 
+ABILITY_NAMES = ("grow", "ricochet")     # the abilities the game knows how to give
+ABILITY_FIELDS = ("glitch_every", "glitch_distance", "duration")
+
+
+def check_ability_type(name, props):
+    """Check one ability target's settings: everything a target type has, plus glitch_every,
+    glitch_distance and duration. Returns a clean copy; raises ValueError otherwise."""
+    if name not in ABILITY_NAMES:
+        raise ValueError(f"unknown ability {name!r}; the abilities are: {', '.join(ABILITY_NAMES)}")
+    if not isinstance(props, dict):
+        raise ValueError(f"ability '{name}' must be a dict of settings, got {props!r}")
+    missing = [f for f in ABILITY_FIELDS if f not in props]
+    if missing:
+        raise ValueError(f"ability '{name}' is missing {', '.join(missing)}")
+    base = check_target_type(name, {k: v for k, v in props.items() if k not in ABILITY_FIELDS})
+    where = f"ability '{name}':"
+    distance, duration = props["glitch_distance"], props["duration"]
+    if not _is_number(distance) or distance < 0:
+        raise ValueError(f"{where} glitch_distance must be a number, 0 or more, got {distance!r}")
+    if not _is_number(duration) or duration <= 0:
+        raise ValueError(f"{where} duration must be a number above 0, got {duration!r}")
+    return {**base,
+            "glitch_every": _check_range(props["glitch_every"], f"{where} glitch_every", positive=True),
+            "glitch_distance": float(distance),
+            "duration": float(duration)}
+
+
 def check_ramp(on, size, speed):
     """Check the difficulty ramp settings. Returns (on, size, speed)."""
     for what, v in (("ramp size", size), ("ramp speed", speed)):
@@ -244,13 +289,16 @@ class Game:
         self.target_types: dict[str, dict] = {}   # name -> settings; see load_target_types
         self.ramp, self.ramp_size, self.ramp_speed = False, 1.0, 1.0
         self.load_target_types()
+        self.ability_types: dict[str, dict] = {}  # name -> settings; see load_ability_types
+        self.load_ability_types()
         self.targets: list[Target] = []
         self.pops: list[Pop] = []
         self.spawn_timer = 0.0
+        self.ability_timer = 0.0
         self.beams: list[Beam] = []
         # ("shot", idx) / ("target", idx, x, y, points scored, color) / ("streak_up", idx, multiplier)
-        # / ("streak_lost", idx, multiplier it had) / ("round_start",) / ("round_end",),
-        # drained by the caller
+        # / ("streak_lost", idx, multiplier it had) / ("ability", idx, name, x, y, color)
+        # / ("ability_end", idx, name) / ("round_start",) / ("round_end",), drained by the caller
         self.events: list[tuple] = []
         self.phase = "ready"            # ready -> playing -> over
         self.time_left = float(round_seconds)
@@ -308,10 +356,12 @@ class Game:
         for p in self.players:
             p.score = p.targets = p.shots = p.hit_shots = p.streak = p.best_streak = 0
             p.cooldown = 0.0
+            p.abilities.clear()
         self.beams.clear()
         self.targets.clear()
         self.pops.clear()
         self.spawn_timer = 0.0
+        self.ability_timer = self.rng.uniform(*C.ABILITY_SPAWN_EVERY)
         self.time_left = float(self.round_seconds)
         self.phase = "playing"
         self.events.append(("round_start",))
@@ -372,6 +422,21 @@ class Game:
         self.target_types[name] = check_target_type(name, merged)
         return dict(self.target_types[name])
 
+    def load_ability_types(self, types=None):
+        """Replace ALL ability targets (default: config.ABILITY_TYPES). Everything is checked
+        first: on an error, a ValueError explains it and nothing changes."""
+        types = C.ABILITY_TYPES if types is None else types
+        if not isinstance(types, dict):
+            raise ValueError("ability types must be a dict")
+        self.ability_types = {name: check_ability_type(name, props) for name, props in types.items()}
+
+    def set_ability_type(self, name, **settings):
+        """Change one ability target while the game runs, e.g. set_ability_type("grow", glitch_distance=120).
+        Applies to ability targets that appear from now on. Returns its settings."""
+        merged = {**self.ability_types.get(name, {}), **settings}
+        self.ability_types[name] = check_ability_type(name, merged)
+        return dict(self.ability_types[name])
+
     def set_ramp(self, on=None, size=None, speed=None):
         """Change the difficulty ramp; anything left as None keeps its current value."""
         self.ramp, self.ramp_size, self.ramp_speed = check_ramp(
@@ -424,6 +489,46 @@ class Game:
         self.targets.append(target)
         return target
 
+    def spawn_ability(self, kind=None):
+        """Add an ability target now, at a random spot along the top of the target area, heading
+        down into the arena. `kind` is an ability name, or None for a random one by weight.
+        Returns the new Target, or None if no ability has a weight above 0."""
+        if kind is None:
+            names = [n for n, t in self.ability_types.items() if t["weight"] > 0]
+            if not names:
+                return None
+            kind = self.rng.choices(names, weights=[self.ability_types[n]["weight"] for n in names])[0]
+        elif kind not in self.ability_types:
+            raise ValueError(f"unknown ability {kind!r}; the abilities are: {', '.join(self.ability_types)}")
+        at = self.ability_types[kind]
+        xlo, xhi, ylo, _ = self.target_bounds
+        speed = self.rng.uniform(*at["speed"])
+        angle = self.rng.uniform(math.radians(25), math.radians(155))    # downward (y grows down)
+        target = Target(self.rng.uniform(xlo, xhi), ylo, speed * math.cos(angle), speed * math.sin(angle),
+                        self.rng.uniform(*at["life"]), at["radius"], at["points"], at["color"], kind,
+                        ability=kind, duration=at["duration"], glitch_every=at["glitch_every"],
+                        glitch_distance=at["glitch_distance"],
+                        glitch_timer=self.rng.uniform(*at["glitch_every"]))
+        self.targets.append(target)
+        return target
+
+    def _glitch(self, t):
+        """Teleport t glitch_distance px in a random direction, staying inside the target area."""
+        xlo, xhi, ylo, yhi = self.target_bounds
+        d = t.glitch_distance
+        for _ in range(12):   # a random direction that lands inside; near a wall, some do not
+            a = self.rng.uniform(0, 2 * math.pi)
+            x, y = t.x + d * math.cos(a), t.y + d * math.sin(a)
+            if xlo <= x <= xhi and ylo <= y <= yhi:
+                break
+        t.ghost, t.ghost_age = (t.x, t.y), 0.0
+        t.x, t.y = min(xhi, max(xlo, x)), min(yhi, max(ylo, y))
+        t.glitch_timer = self.rng.uniform(*t.glitch_every)
+
+    def _give_ability(self, p, name, seconds):
+        """p gets the ability for `seconds` (another pickup of the same kind restarts the time)."""
+        p.abilities[name] = max(p.abilities.get(name, 0.0), seconds)
+
     def _trace(self, p):
         """Work out which targets p's laser would hit and where the beam ends.
 
@@ -438,7 +543,7 @@ class Game:
         """
         ox, oy = p.pos
         dx, dy = p.direction
-        reach = p.laser_width / 2
+        reach = p.beam_width / 2
         t_wall = _ray_exit_t(ox, oy, dx, dy)
         touched = []
         for tg in self.targets:
@@ -473,12 +578,24 @@ class Game:
             if not ylo <= t.y <= yhi:
                 t.y = min(yhi, max(ylo, t.y))
                 t.vy = -t.vy
+            if t.ability and t.glitch_distance > 0:   # glitch_distance 0: no glitching
+                t.ghost_age += dt
+                t.glitch_timer -= dt
+                if t.glitch_timer <= 0:
+                    self._glitch(t)
         self.targets = [t for t in self.targets if t.age < t.life]
-        if len(self.targets) < self.target_count:
+        # Ability targets do not count toward TARGET_COUNT; they have their own timer.
+        if sum(1 for t in self.targets if not t.ability) < self.target_count:
             self.spawn_timer -= dt
             if self.spawn_timer <= 0:
                 self.spawn_target()
                 self.spawn_timer = C.TARGET_SPAWN_DELAY
+        if C.ABILITIES:
+            self.ability_timer -= dt
+            if self.ability_timer <= 0:
+                if sum(1 for t in self.targets if t.ability) < C.ABILITY_MAX_ON_SCREEN:
+                    self.spawn_ability()
+                self.ability_timer = self.rng.uniform(*C.ABILITY_SPAWN_EVERY)
 
     def update(self, dt, states: list[ControllerState]):
         for p, s in zip(self.players, states):
@@ -506,6 +623,12 @@ class Game:
 
         if not playing:
             return
+        for p in self.players:   # abilities run out
+            for name in list(p.abilities):
+                p.abilities[name] -= dt
+                if p.abilities[name] <= 0:
+                    del p.abilities[name]
+                    self.events.append(("ability_end", p.idx, name))
         self._update_targets(dt)
 
         # All shots this frame are traced against the same targets, then resolved
@@ -518,7 +641,7 @@ class Game:
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
             hits, (x0, y0, x1, y1) = self._trace(p)
-            self.beams.append(Beam(p.idx, p.beam_color, x0, y0, x1, y1, bool(hits), p.laser_width, p.pierce))
+            self.beams.append(Beam(p.idx, p.beam_color, x0, y0, x1, y1, bool(hits), p.beam_width, p.pierce))
             self.events.append(("shot", p.idx))
             if hits:
                 p.hit_shots += 1
@@ -540,6 +663,11 @@ class Game:
             winner = self.rng.choice(shooters)
             self.targets.remove(target)
             self.pops.append(Pop(target.x, target.y, target.radius, target.color))
+            if target.ability:   # a power-up: gives an ability, counts toward the streak, scores its points
+                self._give_ability(winner, target.ability, target.duration)
+                self.events.append(("ability", winner.idx, target.ability, target.x, target.y, target.color))
+                winner.score += target.points * winner.multiplier
+                continue
             points = target.points * winner.multiplier
             winner.score += points
             winner.targets += 1

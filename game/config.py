@@ -114,6 +114,27 @@ TARGET_TYPES = {
     "big":      dict(weight=2, radius=40, speed=(15, 35),   life=(7.0, 10.0), points=100, color=(70, 190, 120)),
 }
 
+# Ability targets (power-ups). They are not in TARGET_TYPES: they have their own timer and do
+# not count toward TARGET_COUNT. Each appears somewhere along the TOP of the arena, bounces
+# around like a target, and glitches: every glitch_every seconds it teleports glitch_distance
+# px in a random direction. Hitting one gives the shooter its ability for `duration` seconds
+# (hitting another of the same kind restarts the time). They score no points by default.
+#   grow      the laser is GROW_WIDTH_BONUS px wider
+#   ricochet  picked up and shown, but does nothing yet (bouncing lasers come later)
+# The settings are the same as TARGET_TYPES (weight picks between the abilities), plus
+# glitch_every (min, max) seconds, glitch_distance px (0 = it never glitches, just bounces) and
+# duration seconds. F5 reloads these too.
+ABILITIES = True
+ABILITY_SPAWN_EVERY = (5.0, 10.0)  # seconds between ability targets (random in this range)
+ABILITY_MAX_ON_SCREEN = 2
+ABILITY_TYPES = {
+    "grow":     dict(weight=1, radius=22, speed=(70, 120), life=(6.0, 9.0), points=0, color=(170, 90, 255),
+                     glitch_every=(0.4, 1.0), glitch_distance=0, duration=8.0),   # 0 = no glitching
+    "ricochet": dict(weight=1, radius=22, speed=(70, 120), life=(6.0, 9.0), points=0, color=(0, 215, 215),
+                     glitch_every=(0.1, 0.3), glitch_distance=80, duration=10.0),
+}
+GROW_WIDTH_BONUS = 30              # px added to the laser while "grow" is active
+
 # Difficulty ramp: new targets get smaller and faster as the round goes on, reaching
 # these multipliers when the timer hits zero (1.0 = no change). Points don't change.
 TARGET_RAMP = True

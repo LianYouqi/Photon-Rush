@@ -72,6 +72,17 @@ class Effects:
                 _, idx, mult = event
                 x, y = self._near_blaster(game.players[idx])
                 self.popups.append(Popup(x, y, f"x{mult} lost", (130, 140, 165), life=0.9))
+            elif kind == "ability":
+                _, idx, name, x, y, color = event
+                self.burst(x, y, color, 40)
+                label = {"grow": "LASER UP!", "ricochet": "RICOCHET!"}.get(name, name.upper() + "!")
+                self.popups.append(Popup(x, y - 30, label, color, life=1.1))
+                self.flash_screen(color, 0.2)
+                self.add_shake(C.SHAKE_HIT)
+            elif kind == "ability_end":
+                _, idx, name = event
+                x, y = self._near_blaster(game.players[idx])
+                self.popups.append(Popup(x, y, f"{name} ended", (130, 140, 165), life=0.9))
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)
 

@@ -50,6 +50,15 @@ Modes are listed in `MODES` in `game/config.py`.
   and slow (green, 100 points), mixed at random. The menu shows each type with its points.
   Types are defined in `TARGET_TYPES` in `game/config.py`: size, speed, lifetime, points,
   color and how often each appears. Add a line to add a type.
+- **Ability targets (power-ups):** every few seconds (`ABILITY_SPAWN_EVERY`) a hexagon appears
+  along the top of the arena and bounces around. Hitting it gives you its ability for a few
+  seconds, shown on your score card with the time left:
+  - **grow** (purple, a beam with outward arrows): your laser is wider for 8 s. It moves
+    steadily.
+  - **ricochet** (cyan): it glitches, teleporting 80 px in a random direction every fraction
+    of a second. Picking it up works, but bouncing lasers are not built yet.
+
+  Tune them in `ABILITY_TYPES` in `game/config.py` (F5 reloads them).
 - **Streak multiplier:** shots that hit in a row raise your multiplier (x2 after 3 hits,
   x3 after 6, up to x4), and each target scores its points times your multiplier. A shot
   that hits nothing resets it to x1, so aiming beats holding the trigger down. The score
