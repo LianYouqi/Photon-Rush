@@ -11,7 +11,7 @@ os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
 import pygame  # noqa: E402  (must come after the scaling setting above)
 
 from input.controller import KEYMAPS, LASER_KEYS, KeyboardController
-from input.hub_controller import HubController, load_calibration
+from input.hub_controller import HubController, HubLink, calibration_key, load_calibration
 
 from . import config as C
 from .audio import AudioManager
@@ -23,22 +23,23 @@ from .render import Renderer
 RELOADABLE = ("TARGET_TYPES", "TARGET_RAMP", "TARGET_RAMP_SIZE", "TARGET_RAMP_SPEED", "TARGET_MIN_RADIUS")
 
 
-def build_controller(i, source):
-    """The controller for player i: the keyboard, or a physical blaster if config.HUB_NAMES has one."""
-    if source == "hub" and i < len(C.HUB_NAMES):
-        name = C.HUB_NAMES[i]
-        calibration, found = load_calibration(name)
+def build_controller(i, source, links=None):
+    """The controller for player i: the keyboard, or a blaster on the hub if config.HUB_BLASTERS
+    has one for this player. `links` holds the hub connection, so both players share one."""
+    if source == "hub" and i < len(C.HUB_BLASTERS):
+        name, blaster = C.HUB_NAME, C.HUB_BLASTERS[i]
+        links = {} if links is None else links
+        if name not in links:
+            links[name] = HubLink(name)
+        calibration, found = load_calibration(calibration_key(name, blaster))
         if not found:
-            print(f"No calibration saved for hub '{name}', using defaults. "
-                  f"Run: python tools/calibrate_blaster.py --name \"{name}\"")
-        return HubController(name, calibration, aim_limit=C.AIM_LIMIT, overtravel=C.OVERTRAVEL_ALLOWANCE)
+            print(f"No calibration saved for the {blaster} blaster, using defaults. "
+                  f"Run: python tools/calibrate_blaster.py --blaster {blaster}")
+        return HubController(name, blaster, calibration, link=links[name],
+                             aim_limit=C.AIM_LIMIT, overtravel=C.OVERTRAVEL_ALLOWANCE)
     if source == "hub":
-        print(f"No hub configured for P{i + 1} (see HUB_NAMES in game/config.py); using the keyboard.")
+        print(f"No blaster configured for P{i + 1} (see HUB_BLASTERS in game/config.py); using the keyboard.")
     return KeyboardController(KEYMAPS[i], C.AIM_LIMIT, slide=C.SLIDE)
-
-
-def build_controllers(n_players, source):
-    return [build_controller(i, source) for i in range(n_players)]
 
 
 class App:
@@ -51,6 +52,7 @@ class App:
         # Controllers are created the first time a player is needed and then kept, so
         # switching modes back and forth never reconnects a hub.
         self.controllers = {}
+        self.links = {}          # hub name -> HubLink, shared by the players on that hub
         self.game = self._new_game()
         self.renderer = Renderer(screen)
         self.audio = AudioManager()
@@ -71,7 +73,7 @@ class App:
 
     def controller(self, i):
         if i not in self.controllers:
-            self.controllers[i] = build_controller(i, self.source)
+            self.controllers[i] = build_controller(i, self.source, self.links)
         return self.controllers[i]
 
     def change_mode(self, step):

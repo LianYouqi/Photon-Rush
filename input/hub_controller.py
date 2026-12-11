@@ -1,9 +1,11 @@
-"""Controller for a physical blaster: a SPIKE Prime hub running hub/blaster_hub.py,
-connected over Bluetooth with pybricksdev.
+"""Controller for the physical blasters: ONE SPIKE Prime hub running hub/blaster_hub.py,
+with both blasters plugged into it, connected over Bluetooth with pybricksdev.
 
 HubLink runs the connection in a background thread so the game loop never waits
-on Bluetooth. HubController turns the latest hub reading into a ControllerState
-using a Calibration, exactly like KeyboardController does for keys.
+on Bluetooth, and keeps the latest reading of both blasters. Each player gets a
+HubController for one blaster ("left" or "right"); both share the same HubLink.
+HubController turns its blaster's half of the reading into a ControllerState using
+that blaster's Calibration, exactly like KeyboardController does for keys.
 """
 
 import asyncio
@@ -21,6 +23,21 @@ ROOT = Path(__file__).resolve().parent.parent
 HUB_PROGRAM = ROOT / "hub" / "blaster_hub.py"
 CALIBRATION_FILE = ROOT / "calibration.json"
 STALE_SECONDS = 1.0   # no reading for this long -> stop firing, hold position
+
+# Which part of the hub's line belongs to which blaster (see hub/blaster_hub.py).
+# A reading is (left_turn, left_force, right_turn, right_force).
+BLASTERS = ("left", "right")
+
+
+def blaster_values(reading, blaster):
+    """(turn_deg, force_tenths) of one blaster from a full hub reading."""
+    i = 2 * BLASTERS.index(blaster)
+    return reading[i], reading[i + 1]
+
+
+def calibration_key(hub_name, blaster):
+    """Each blaster has its own calibration entry, e.g. "Buffalo left"."""
+    return f"{hub_name} {blaster}"
 
 
 # ---- calibration --------------------------------------------------------
@@ -134,9 +151,10 @@ def save_calibration(hub_name, calibration, path=CALIBRATION_FILE):
 # ---- reading the hub's output ------------------------------------------
 
 def parse_reading(line):
-    """'12 -5 30' -> (12, -5, 30). Anything else (noise, partial line) -> None."""
+    """'12 30 -5 0' -> (12, 30, -5, 0). Anything else (noise, partial line, a "missing" notice
+    from the hub) -> None."""
     parts = line.split()
-    if len(parts) != 3:
+    if len(parts) != 2 * len(BLASTERS):
         return None
     try:
         return tuple(int(p) for p in parts)
@@ -183,7 +201,8 @@ def pybricks_is_connected(hub):
 
 
 class HubLink:
-    """Keeps one hub connected, running blaster_hub.py, and remembers its latest reading.
+    """Keeps one hub connected, running blaster_hub.py, and remembers its latest reading
+    (both blasters). Shared by the two players' HubControllers.
 
     `connect` and `is_connected` can be replaced (used by tests, and later for USB).
     """
@@ -192,7 +211,7 @@ class HubLink:
                  program=HUB_PROGRAM, retry_delay=2.0, start=True):
         self.name = name
         self.program = program
-        self.latest = None            # (slide, turn, force, perf_counter) of newest reading
+        self.latest = None            # (reading, perf_counter): the newest reading and when it came
         self.connected = False
         self.sessions = 0             # how many times the program has been (re)started on the hub
         self.status = "starting"
@@ -213,10 +232,12 @@ class HubLink:
         return float(sum(1 for t in list(self._arrivals) if now - t <= 1.0))
 
     def close(self):
+        """Safe to call more than once (both players' controllers close the shared link)."""
         self._stop.set()
         if self._loop and self._task and self._loop.is_running():
             self._loop.call_soon_threadsafe(self._task.cancel)
-        self._thread.join(timeout=5)
+        if self._thread.is_alive():
+            self._thread.join(timeout=5)
 
     # ---- background thread ----
     def _run(self):
@@ -247,9 +268,9 @@ class HubLink:
         parser = ReadingParser()
 
         def on_stdout(chunk):
-            for slide, turn, force in parser.feed(chunk):
+            for reading in parser.feed(chunk):
                 now = time.perf_counter()
-                self.latest = (slide, turn, force, now)
+                self.latest = (reading, now)
                 self._arrivals.append(now)
 
         subscription = hub.stdout_observable.subscribe(on_stdout)
@@ -274,8 +295,14 @@ class HubLink:
 
 
 class HubController(Controller):
-    def __init__(self, name, calibration=None, link=None, aim_limit=75.0, overtravel=0.5):
+    """One blaster ("left" or "right") on the shared hub. The blasters have no slide any more,
+    so the slide reading is always 0 (config.SLIDE must be False)."""
+
+    def __init__(self, name, blaster, calibration=None, link=None, aim_limit=75.0, overtravel=0.5):
+        if blaster not in BLASTERS:
+            raise ValueError(f"blaster must be one of {BLASTERS}, got {blaster!r}")
         self.name = name
+        self.blaster = blaster
         self.calibration = calibration or Calibration()
         self.link = link or HubLink(name)
         self.travel = TravelTracker(aim_limit, overtravel)
@@ -289,12 +316,13 @@ class HubController(Controller):
         latest = self.link.latest
         if latest is None:
             return ControllerState()            # no data yet: centered, not firing
-        slide_raw, turn_raw, force, t = latest
+        reading, t = latest
+        turn_raw, force = blaster_values(reading, self.blaster)
         session = getattr(self.link, "sessions", 0)
         if session != self._session:            # the hub restarted: its angles re-zeroed
             self._session = session
             self.travel.reset()
-        slide, aim = self.travel.update(*self.calibration.normalize(slide_raw, turn_raw))
+        slide, aim = self.travel.update(*self.calibration.normalize(0, turn_raw))
         state = ControllerState(slide, aim, force >= self.calibration.fire_threshold)
         if time.perf_counter() - t > STALE_SECONDS:
             state.fire = False                  # hub went quiet: hold position, never fire

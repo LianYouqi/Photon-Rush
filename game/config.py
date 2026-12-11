@@ -123,9 +123,12 @@ TARGET_MIN_RADIUS = 8          # the ramp never shrinks a target below this
 POP_SECONDS = 0.35             # length of the hit burst effect
 
 # Physical blasters (used with: python -m game --input hub)
-# Bluetooth name of each player's hub, in player order. A new Pybricks hub is called
-# "Pybricks Hub"; give each hub its own name in Pybricks Code before using several.
-HUB_NAMES = ["Buffalo", "Panda"]
+# Both blasters plug into ONE hub (ports are in hub/blaster_hub.py). HUB_NAME is that hub's
+# Bluetooth name (set in Pybricks Code; a new hub is called "Pybricks Hub").
+HUB_NAME = "Panda"
+# Which blaster each player uses, in player order: P1 the left one, P2 the right one.
+# In Solo, P1 uses the first entry. Players with no entry here use the keyboard.
+HUB_BLASTERS = ["left", "right"]
 
 # Overtravel: a blaster can be pushed past the end of its slide or turned past the aim limit.
 # Without this, the game stays stuck at the limit until you move all the way back to where the

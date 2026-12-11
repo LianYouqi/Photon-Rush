@@ -1,6 +1,6 @@
 ﻿# Tabletop Laser Arena
 
-One- or two-player laser game. Each player has a physical blaster (slide, turn, press) built on a LEGO SPIKE Prime hub running Pybricks. A PC reads the hubs and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
+One- or two-player laser game. Each player has a physical blaster (turn to aim, press to fire); both blasters plug into one LEGO SPIKE Prime hub running Pybricks. A PC reads the hub and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
 Right now the game runs with one shooter and keyboard controls, so it can be built and tested without the hardware. The keyboard is a stand-in: each blaster's real inputs will replace it later (see "Replacing the keyboard with the blasters").
 
@@ -120,17 +120,18 @@ events (shot, target, round start/end) that `audio.py` and
 The game only ever sees `ControllerState`, so physical blasters are just another
 controller; `model.py`, `render.py`, `audio.py` and `effects.py` are untouched.
 
-- `input/hub_controller.py`: `HubLink` keeps one hub connected in a background
+- `input/hub_controller.py`: `HubLink` keeps the hub connected in a background
   thread (so the game loop never waits on Bluetooth) and remembers its latest
-  reading; `HubController` converts it with a `Calibration`: slide motor angle ->
-  `slide` (0-1), turn motor angle -> `aim` (degrees, positive = clockwise), force
-  above a threshold -> `fire`.
+  reading of both blasters. Each player has a `HubController` for one blaster
+  (`left` or `right`), and both share the one `HubLink`. It converts its blaster's
+  values with that blaster's `Calibration`: turn motor angle -> `aim` (degrees,
+  positive = clockwise), force above a threshold -> `fire`.
 - `hub/blaster_hub.py`: the program on the hub, which prints
-  `slide turn force` lines.
+  `left_turn left_force right_turn right_force` lines.
 - `tools/calibrate_blaster.py`: calibration and a live monitor.
 - `game/main.py`: `--input keyboard|hub` picks the controllers.
 
-Overtravel: a blaster can be pushed past the end of its slide or turned past the aim limit.
+Overtravel: a blaster can be turned past the aim limit.
 Plainly clamping there would leave the display stuck until you moved all the way back (a
 "dead zone", or windup). Instead the controller learns how far each end really reaches
 (up to `OVERTRAVEL_ALLOWANCE` in `game/config.py`) and uses that as the limit, so moving back
@@ -140,37 +141,46 @@ forgotten whenever the hub reconnects. Set the allowance to 0 to turn it off.
 Differences from the keyboard: blasters report absolute positions (the keyboard
 moves at a fixed speed), and the force sensor needs a threshold.
 
-## Connecting a physical blaster
+## Connecting the physical blasters
 
-Written and tested against a simulated hub only; **not yet tried on real hardware**.
+Both blasters plug into **one** SPIKE Prime hub. The blasters only turn and fire; there
+is no slide.
 
 1. **Pybricks firmware on the hub.** Open [code.pybricks.com](https://code.pybricks.com)
    in Chrome or Edge, connect the hub by USB and follow "Install Pybricks firmware".
    (This replaces the stock LEGO firmware; the LEGO app can restore it.)
-2. **Wiring:** slide motor on port **B**, turn motor on **F**, force sensor on **D**
-   (change them at the top of `hub/blaster_hub.py`).
-3. **Hub name:** a new hub is called "Pybricks Hub". With several hubs, give each its
-   own name in Pybricks Code, and list them in player order in `HUB_NAMES`
-   (`game/config.py`). Currently: `["Buffalo", "Panda"]` (P1, P2).
+2. **Wiring** (change it in the `PORTS` table at the top of `hub/blaster_hub.py`):
+
+   | Blaster | Player | Turn motor | Force sensor |
+   |---|---|---|---|
+   | Left | P1 | **A** | **E** |
+   | Right | P2 | **B** | **F** |
+
+3. **Hub name:** set `HUB_NAME` in `game/config.py` to the hub's Bluetooth name (a new
+   hub is called "Pybricks Hub"; rename it in Pybricks Code). `HUB_BLASTERS` says which
+   blaster each player uses (`["left", "right"]`; in Solo, P1 uses the left one).
 4. **Close Pybricks Code** (or disconnect it). A hub can only talk to one app at once.
-5. **Home pose:** the hub zeroes its angles when the program starts, so start with the
-   blaster at the HOME end of its track (screen-left for a top/bottom edge, screen-top
-   for left/right) and aimed straight ahead.
+5. **Start pose:** the hub zeroes its angles when the program starts, so aim both
+   blasters straight ahead before starting.
 6. **Check the link:** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py --monitor`
-   shows raw readings, the mapped game values and the readings per second.
-7. **Calibrate (once per blaster):** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py`
-   walks through slide end, turn direction and fire threshold, and saves
-   `calibration.json` (not committed; it belongs to your hardware). With no options it
-   calibrates P1's hub (the first name in `HUB_NAMES`). For player 2: `--name "Panda"`.
+   shows both blasters' raw readings, the mapped aim and fire, and the readings per second.
+7. **Calibrate:** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py` walks through
+   turn direction and fire threshold for the left blaster, then the right one, and saves
+   them in `calibration.json` as `"<hub name> left"` and `"<hub name> right"` (not
+   committed; it belongs to your hardware). `--blaster left` or `--blaster right` redoes
+   just one.
 8. **Play:** `.\.venv\Scripts\python.exe -m game --input hub`
 
 The game downloads and starts `hub/blaster_hub.py` itself and stops it when you quit.
-If a hub drops out the game holds its last position, stops it firing, and keeps trying
-to reconnect. Players without a hub in `HUB_NAMES` fall back to the keyboard.
+If the hub drops out the game holds the blasters' last positions, stops them firing, and
+keeps trying to reconnect. If one blaster is unplugged, the hub reports it as not turned
+and not pressed, so the other can be tested on its own. Players without an entry in
+`HUB_BLASTERS` use the keyboard.
 
 The connection itself has been verified with a real hub (it connects, the program
-downloads and starts, and readings stream in). Still unmeasured: the update rate and
-delay while the blaster is moving. Watch "readings/s" in the monitor while sliding and
+downloads and starts, and readings stream in). The two-blaster program
+(one hub, ports A/E and B/F) has only been tested against a simulated hub so far. Still unmeasured: the update rate and
+delay while the blaster is moving. Watch the readings per second in the monitor while
 turning (an idle blaster only sends a 5/s heartbeat); if it stays well under ~50,
 aiming will feel laggy and USB is worth trying.
 
@@ -178,7 +188,7 @@ aiming will feel laggy and USB is worth trying.
 
 - Hubs: Pybricks firmware (MicroPython)
 - PC: Python 3.14 (venv), pygame-ce, bleak, pyserial, pybricksdev
-- Transport: a normal Bluetooth connection per hub (pybricksdev), which streams
+- Transport: a normal Bluetooth connection to the hub (pybricksdev), which streams
   readings and can later carry feedback back to the hub. The Pybricks BLE broadcast
   option advertises only about every 100 ms (~10 updates/s), so it was not used.
   USB remains a fallback if the connected link proves too slow.
