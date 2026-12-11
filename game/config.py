@@ -120,7 +120,7 @@ TARGET_TYPES = {
 # px in a random direction. Hitting one gives the shooter its ability for `duration` seconds
 # (hitting another of the same kind restarts the time). They score no points by default.
 #   grow      the laser is GROW_WIDTH_BONUS px wider
-#   ricochet  picked up and shown, but does nothing yet (bouncing lasers come later)
+#   ricochet  the laser bounces off the walls, up to RICOCHET_BOUNCES times per shot
 # The settings are the same as TARGET_TYPES (weight picks between the abilities), plus
 # glitch_every (min, max) seconds, glitch_distance px (0 = it never glitches, just bounces) and
 # duration seconds. F5 reloads these too.
@@ -134,6 +134,8 @@ ABILITY_TYPES = {
                      glitch_every=(0.1, 0.3), glitch_distance=80, duration=10.0),
 }
 GROW_WIDTH_BONUS = 30              # px added to the laser while "grow" is active
+RICOCHET_BOUNCES = 2               # wall bounces per shot while "ricochet" is active (0 = none).
+                                   # The wall the blasters sit on absorbs the beam instead.
 
 # Difficulty ramp: new targets get smaller and faster as the round goes on, reaching
 # these multipliers when the timer hits zero (1.0 = no change). Points don't change.

@@ -116,6 +116,8 @@ class Beam:
     width: float = 6.0      # the shooter's laser width when it fired
     pierce: bool = False    # whether it went through targets to the wall
     age: float = 0.0
+    path: tuple = ()        # every corner from muzzle to end ((x0, y0) ... (x1, y1)); more than two
+                            # points when the shot ricocheted. Empty = a straight line x0,y0 -> x1,y1.
 
 
 @dataclass
@@ -248,17 +250,20 @@ def check_ramp(on, size, speed):
     return bool(on), float(size), float(speed)
 
 
-def _ray_exit_t(ox, oy, dx, dy):
-    ts = []
+def _ray_exit(ox, oy, dx, dy):
+    """Where a ray from inside the arena leaves it: (distance, set of walls it hits there).
+    Usually one wall; two when it lands exactly in a corner."""
+    ts = {}
     if dx > 1e-9:
-        ts.append((C.ARENA_W - ox) / dx)
+        ts["right"] = (C.ARENA_W - ox) / dx
     elif dx < -1e-9:
-        ts.append(-ox / dx)
+        ts["left"] = -ox / dx
     if dy > 1e-9:
-        ts.append((C.ARENA_H - oy) / dy)
+        ts["bottom"] = (C.ARENA_H - oy) / dy
     elif dy < -1e-9:
-        ts.append(-oy / dy)
-    return min(ts)
+        ts["top"] = -oy / dy
+    t = max(0.0, min(ts.values()))
+    return t, {wall for wall, tw in ts.items() if tw <= t + 1e-6}
 
 
 def _ray_circle_t(ox, oy, dx, dy, cx, cy, r):
@@ -530,37 +535,62 @@ class Game:
         p.abilities[name] = max(p.abilities.get(name, 0.0), seconds)
 
     def _trace(self, p):
-        """Work out which targets p's laser would hit and where the beam ends.
+        """Work out which targets p's laser would hit and the path the beam takes.
 
         Used for real shots and for the aim guide, so the preview always matches
-        what a shot would do. Returns (hits, (x0, y0, x1, y1)): `hits` lists the
-        targets popped, nearest first. Other players' blasters never block it.
+        what a shot would do. Returns (hits, path): `hits` lists the targets popped
+        in the order the beam reaches them, and `path` is the beam's corners from the
+        muzzle to where it ends. Other players' blasters never block it.
 
         The beam has p's width: it touches a target when the target's center is
         within (target radius + half the beam width) of the beam's center line.
-        A piercing beam runs to the wall and hits EVERY target it touches; a
-        normal beam stops at the first one.
+        A piercing beam hits EVERY target it touches; a normal beam stops at the first.
+        With the "ricochet" ability the beam bounces off the walls like a mirror, up to
+        RICOCHET_BOUNCES times; the wall the shooter's blaster is on absorbs it instead,
+        so a shot never comes back at the players. A target is hit at most once per shot.
         """
         ox, oy = p.pos
         dx, dy = p.direction
         reach = p.beam_width / 2
-        t_wall = _ray_exit_t(ox, oy, dx, dy)
-        touched = []
-        for tg in self.targets:
-            t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius + reach)
-            if t is not None and t < t_wall:
-                touched.append((t, tg))
-        touched.sort(key=lambda pair: pair[0])
-        if p.pierce or not touched:
-            hits, t_end = [tg for _, tg in touched], t_wall
-        else:
-            hits, t_end = [touched[0][1]], touched[0][0]
-        return hits, (ox, oy, ox + dx * t_end, oy + dy * t_end)
+        bounces = max(0, int(C.RICOCHET_BOUNCES)) if p.has("ricochet") else 0
+        path, hits, seen = [(ox, oy)], [], set()
+        for leg in range(bounces + 1):
+            t_wall, walls = _ray_exit(ox, oy, dx, dy)
+            touched = []
+            for tg in self.targets:
+                if id(tg) in seen:
+                    continue
+                t = _ray_circle_t(ox, oy, dx, dy, tg.x, tg.y, tg.radius + reach)
+                if t is not None and t < t_wall:
+                    touched.append((t, tg))
+            touched.sort(key=lambda pair: pair[0])
+            if touched and not p.pierce:               # a normal beam stops at the first target
+                t_hit, first = touched[0]
+                hits.append(first)
+                path.append((ox + dx * t_hit, oy + dy * t_hit))
+                return hits, path
+            for _, tg in touched:
+                hits.append(tg)
+                seen.add(id(tg))
+            ox, oy = ox + dx * t_wall, oy + dy * t_wall
+            path.append((ox, oy))
+            if leg == bounces or p.edge in walls:      # out of bounces, or its own wall absorbs it
+                break
+            if walls & {"left", "right"}:
+                dx = -dx
+            if walls & {"top", "bottom"}:
+                dy = -dy
+        return hits, path
 
     def aim_line(self, p):
-        """Where p's laser would end if it fired right now: (x0, y0, x1, y1, will_hit)."""
-        hits, line = self._trace(p)
-        return (*line, bool(hits))
+        """Where p's laser would start and end if it fired right now: (x0, y0, x1, y1, will_hit)."""
+        hits, path = self._trace(p)
+        return (*path[0], *path[-1], bool(hits))
+
+    def aim_path(self, p):
+        """The whole path p's laser would take (with any ricochets): (points, will_hit)."""
+        hits, path = self._trace(p)
+        return path, bool(hits)
 
     def aim_hits(self, p):
         """The targets p's laser would pop if it fired right now."""
@@ -640,8 +670,10 @@ class Game:
                 continue
             p.cooldown = C.FIRE_COOLDOWN
             p.shots += 1
-            hits, (x0, y0, x1, y1) = self._trace(p)
-            self.beams.append(Beam(p.idx, p.beam_color, x0, y0, x1, y1, bool(hits), p.beam_width, p.pierce))
+            hits, path = self._trace(p)
+            (x0, y0), (x1, y1) = path[0], path[-1]
+            self.beams.append(Beam(p.idx, p.beam_color, x0, y0, x1, y1, bool(hits), p.beam_width, p.pierce,
+                                   path=tuple(path)))
             self.events.append(("shot", p.idx))
             if hits:
                 p.hit_shots += 1

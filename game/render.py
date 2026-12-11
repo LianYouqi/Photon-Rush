@@ -181,23 +181,31 @@ class Renderer:
         return edge_position(p.edge, slide)
 
     def draw_aim_guide(self, game, p: Player):
-        """Dashed trajectory line from the muzzle to where the laser would stop."""
-        x0, y0, x1, y1, will_hit = game.aim_line(p)
-        length = math.hypot(x1 - x0, y1 - y0)
+        """Dashed trajectory line from the muzzle to where the laser would stop, following any
+        ricochets, so players can line up bank shots."""
+        path, will_hit = game.aim_path(p)
+        x1, y1 = path[-1]
         muzzle = C.BODY_RADIUS + 18            # start at the barrel tip, not inside the body
-        if length <= muzzle:
-            return
-        ux, uy = (x1 - x0) / length, (y1 - y0) / length
         period = C.AIM_DASH + C.AIM_GAP
         color = lerp(BG, p.beam_color, 0.7)
-        s = muzzle - period + (self.t * C.AIM_GUIDE_SPEED) % period   # marching dashes
-        while s < length:
-            a, b = max(s, muzzle), min(s + C.AIM_DASH, length)
-            if b > a:
-                pygame.draw.line(self.screen, color,
-                                 self.to_screen(x0 + ux * a, y0 + uy * a),
-                                 self.to_screen(x0 + ux * b, y0 + uy * b), 3)
-            s += period
+        first = muzzle + (self.t * C.AIM_GUIDE_SPEED) % period - period   # marching dashes
+        done = 0.0                             # distance along the path where this leg starts
+        for (ax, ay), (bx, by) in zip(path, path[1:]):
+            length = math.hypot(bx - ax, by - ay)
+            if length == 0:
+                continue
+            ux, uy = (bx - ax) / length, (by - ay) / length
+            s = first + math.floor((done - first) / period) * period     # first dash reaching this leg
+            while s < done + length:
+                a, b = max(s, done, muzzle), min(s + C.AIM_DASH, done + length)
+                if b > a:
+                    pygame.draw.line(self.screen, color,
+                                     self.to_screen(ax + ux * (a - done), ay + uy * (a - done)),
+                                     self.to_screen(ax + ux * (b - done), ay + uy * (b - done)), 3)
+                s += period
+            done += length
+        if done <= muzzle:
+            return
         if p.pierce:
             # A piercing shot runs to the wall: ring every target it would pop instead.
             for tg in game.aim_hits(p):
@@ -284,40 +292,53 @@ class Renderer:
         f = 1.0 - max(0.0, b.age - grow_time) / (C.BEAM_SECONDS - grow_time)   # 1 -> 0 while fading
         if f <= 0:
             return
-        x0, y0 = self.to_screen(b.x0, b.y0)
-        x1, y1 = self.to_screen(b.x1, b.y1)
-        head = (x0 + (x1 - x0) * grow, y0 + (y1 - y0) * grow)      # how far the beam has reached
-        p0 = (x0, y0)
+        points = [self.to_screen(x, y) for x, y in (b.path or ((b.x0, b.y0), (b.x1, b.y1)))]
+        legs = [math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(points, points[1:])]
+        reached = grow * sum(legs)                   # how far along the path the beam has got
 
         # Shimmer: width and brightness jitter a little every frame, like live energy.
         s = C.BEAM_SHIMMER
         jitter = 1.0 + random.uniform(-s, s)
         glow_f = min(1.0, f * (1.0 + random.uniform(-s, s) * 0.6))
+        core_w = max(2, round(b.width / 3 * (1.0 + random.uniform(-s, s))))
         w = max(1, round(b.width))                  # the beam itself = its hitbox width
-        pygame.draw.line(self.screen, lerp(BG, b.color, 0.25 * glow_f), p0, head, max(1, round((w + 8) * jitter)))
-        pygame.draw.line(self.screen, lerp(BG, b.color, 0.7 * f), p0, head, w)
-        pygame.draw.line(self.screen, lerp(BG, (255, 255, 255), glow_f), p0, head,
-                         max(2, round(w / 3 * (1.0 + random.uniform(-s, s)))))   # hot core
+        glow_w = max(1, round((w + 8) * jitter))
+        glow_c, beam_c = lerp(BG, b.color, 0.25 * glow_f), lerp(BG, b.color, 0.7 * f)
+        core_c = lerp(BG, (255, 255, 255), glow_f)
+        done, head = 0.0, points[0]
+        for (p, q), length in zip(zip(points, points[1:]), legs):
+            if done >= reached or length == 0:
+                break
+            k = min(1.0, (reached - done) / length)
+            head = (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
+            for color, width in ((glow_c, glow_w), (beam_c, w), (core_c, core_w)):
+                pygame.draw.line(self.screen, color, p, head, width)
+            if done > 0:                              # round off the corner at a bounce
+                pygame.draw.circle(self.screen, beam_c, p, max(1, w // 2))
+            done += length
 
         if grow < 1.0:   # bright tip while the beam is still travelling out
             pygame.draw.circle(self.screen, (255, 255, 255), (int(head[0]), int(head[1])), max(3, w // 2 + 2))
             return
         settle = 1 - f   # 0 when the beam has just landed, 1 when it is gone
+        for prev, corner in zip(points, points[1:-1]):   # sparks where it bounced off a wall
+            self.draw_wall_sparks(b, corner, (corner[0] - prev[0], corner[1] - prev[1]), settle, f)
+        (xp, yp), (x1, y1) = points[-2], points[-1]
         if b.hit and not b.pierce:   # a piercing beam ends at the wall; its pops mark the hits
             pygame.draw.circle(self.screen, lerp(BG, lighten(b.color), f), (x1, y1),
                                int(w / 2 + 14 + 22 * settle), 3)
         else:
-            self.draw_wall_sparks(b, (x1, y1), (x1 - x0, y1 - y0), settle, f)
+            self.draw_wall_sparks(b, (x1, y1), (x1 - xp, y1 - yp), settle, f)
 
     def draw_wall_sparks(self, b, end, direction, settle, f):
-        """Short sparks bouncing back off the wall where a beam ended. The angles are fixed per
-        beam (seeded by where it ended) so they do not jump around between frames."""
+        """Short sparks bouncing back off the wall where a beam ended or bounced. The angles are
+        fixed per spot (seeded by where it is) so they do not jump around between frames."""
         dx, dy = direction
         length = math.hypot(dx, dy)
         if length == 0:
             return
         back = math.atan2(-dy, -dx)                   # pointing back toward the shooter
-        rng = random.Random(hash((round(b.x1), round(b.y1), b.shooter)))
+        rng = random.Random(hash((round(end[0]), round(end[1]), b.shooter)))
         # Wider lasers make a bigger burst (6 px is the normal size).
         size = C.WALL_SPARK_SIZE * (max(1.0, b.width) / 6.0) ** C.WALL_SPARK_GROWTH
         ex, ey = int(end[0]), int(end[1])

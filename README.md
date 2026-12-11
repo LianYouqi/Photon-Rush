@@ -55,8 +55,10 @@ Modes are listed in `MODES` in `game/config.py`.
   seconds, shown on your score card with the time left:
   - **grow** (purple, a beam with outward arrows): your laser is wider for 8 s. It moves
     steadily.
-  - **ricochet** (cyan): it glitches, teleporting 80 px in a random direction every fraction
-    of a second. Picking it up works, but bouncing lasers are not built yet.
+  - **ricochet** (cyan): your laser bounces off the walls (up to `RICOCHET_BOUNCES`, 2) for
+    10 s, so you can bank shots off the top and sides; the aim guide shows the bounced path.
+    The wall the blasters sit on absorbs the beam. This one glitches, teleporting 80 px in a
+    random direction every fraction of a second.
 
   Tune them in `ABILITY_TYPES` in `game/config.py` (F5 reloads them).
 - **Streak multiplier:** shots that hit in a row raise your multiplier (x2 after 3 hits,
