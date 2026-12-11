@@ -93,6 +93,17 @@ class AudioManager:
             self._phase = game.phase
             self.play_music(PHASE_MUSIC.get(game.phase))
 
+    def set_paused(self, paused):
+        """Freeze every playing sound and the music where they are, or carry on from there."""
+        if not self.enabled:
+            return
+        if paused:
+            pygame.mixer.pause()
+            pygame.mixer.music.pause()
+        else:
+            pygame.mixer.unpause()
+            pygame.mixer.music.unpause()
+
     def toggle_mute(self):
         self.muted = not self.muted
         if self.enabled:

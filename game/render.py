@@ -96,7 +96,7 @@ class Renderer:
         return (int(C.ARENA_X + x), int(C.ARENA_Y + y))
 
     # ---- frame ---------------------------------------------------------
-    def draw(self, game: Game, dt=0.0, effects=None, mode_index=0):
+    def draw(self, game: Game, dt=0.0, effects=None, mode_index=0, paused=False):
         self.t += dt
         self._effects = effects
         self._mode_index = mode_index   # which entry of config.MODES the menu highlights
@@ -106,6 +106,8 @@ class Renderer:
             self.draw_ready(game)
         elif game.phase == "over":
             self.draw_over(game)
+        elif paused:
+            self.draw_paused()
         # HUD last so the overlay's padding never dims it
         self.draw_header(game)
         self.draw_scores(game)
@@ -118,7 +120,7 @@ class Renderer:
 
     def draw_header(self, game):
         self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
-        self.text("F5 reload   M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
+        self.text("P pause   F5 reload   M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
         secs = int(math.ceil(game.time_left))
         color = TEXT
         if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:
@@ -454,6 +456,23 @@ class Renderer:
             draw_bullseye(self.screen, t["color"], (x + 30, y), max(6, min(24, t["radius"] * 0.6)))
             self.text(points_label(t["points"]), 20, TEXT, midleft=(x + 66, y))
             x += w
+
+    def draw_paused(self):
+        """The frozen round shows through a lighter dim, so players can see where they were."""
+        self.overlay.fill((8, 11, 20, 150))
+        self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
+        cx, cy = C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y + C.ARENA_H // 2
+        box = pygame.Rect(0, 0, 420, 170)
+        box.center = (cx, cy)
+        pygame.draw.rect(self.screen, PANEL, box, border_radius=22)
+        pygame.draw.rect(self.screen, BORDER, box, 2, border_radius=22)
+        # Pause symbol (two bars) and the word, centred together.
+        word_w = self.font(56).size("PAUSED")[0]
+        left = cx - (44 + 18 + word_w) // 2
+        for x in (left, left + 28):
+            pygame.draw.rect(self.screen, TEXT, (x, cy - 50, 16, 46), border_radius=4)
+        self.text("PAUSED", 56, TEXT, midleft=(left + 44 + 18, cy - 27))
+        self.text("Press P to resume", 24, DIM, center=(cx, cy + 40))
 
     def draw_over(self, game):
         self._dim_arena()

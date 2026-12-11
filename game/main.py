@@ -53,6 +53,7 @@ class App:
         # switching modes back and forth never reconnects a hub.
         self.controllers = {}
         self.links = {}          # hub name -> HubLink, shared by the players on that hub
+        self.paused = False      # P during a round: everything stops until P is pressed again
         self.game = self._new_game()
         self.renderer = Renderer(screen)
         self.audio = AudioManager()
@@ -86,8 +87,12 @@ class App:
 
     def handle_key(self, key):
         phase = self.game.phase
-        if key == pygame.K_m:
+        if key == pygame.K_p and phase == "playing":
+            self.set_paused(not self.paused)
+        elif key == pygame.K_m:
             self.audio.toggle_mute()
+        elif self.paused:
+            return               # while paused only P (resume), M, F11 and Esc do anything
         elif key == pygame.K_F5:
             self.reload_target_settings()
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase == "ready" and self.tutorial_selected:
@@ -132,9 +137,20 @@ class App:
         print("Target settings reloaded from config.py")
         self.renderer.notify("Target settings reloaded from config.py")
 
+    def set_paused(self, paused):
+        self.paused = paused
+        self.audio.set_paused(paused)
+
     def frame(self, dt):
         """Advance the game by dt seconds and draw it (the caller flips the display)."""
         game = self.game
+        if self.paused:
+            if game.phase != "playing":      # the round ended some other way: never stay paused
+                self.set_paused(False)
+            else:
+                # Nothing moves: no update, no effects, no time passes, no blaster input.
+                self.renderer.draw(game, 0.0, self.effects, self.mode_index, paused=True)
+                return
         game.update(dt, [self.controller(i).poll(dt) for i in range(len(game.players))])
         self.audio.update(game)
         self.audio.handle(game.events)
@@ -220,7 +236,7 @@ def main(argv=None):
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
+                if event.key == pygame.K_ESCAPE:   # quits, even while paused
                     running = False
                 elif event.key == pygame.K_F11:
                     pygame.display.toggle_fullscreen()

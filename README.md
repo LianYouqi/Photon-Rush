@@ -23,6 +23,7 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | Left / Right (or Up / Down) | menu: change game mode |
 | Enter | start / restart a round |
 | Tab | results screen: back to the menu |
+| P | pause / resume a round |
 | M | mute |
 | F5 | reload target settings from `game/config.py` |
 | F11 | fullscreen |
