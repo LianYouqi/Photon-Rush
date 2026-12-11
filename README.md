@@ -63,12 +63,14 @@ Modes are listed in `MODES` in `game/config.py`.
     random direction every fraction of a second.
 
   Tune them in `ABILITY_TYPES` in `game/config.py` (F5 reloads them).
-- **Leaderboard:** the top 10 scores of each mode (Solo and Double kept separately) are saved
-  in `leaderboard.json` (not committed; it belongs to this computer). After a round, anyone
-  who made the list types up to 3 initials on the keyboard and presses Enter (Enter alone
-  saves it as P1 / P2). The results screen shows the list with the new scores highlighted,
-  and L on the menu shows it any time. Delete `leaderboard.json` to reset it. Set in
-  `LEADERBOARD*` in `game/config.py`.
+- **Leaderboard:** every player's result of every round is saved in `leaderboard.json`
+  (not committed; it belongs to this computer), with points, targets hit, shots, accuracy,
+  best streak and the date. Solo and Double are kept separately; the screen shows the top 10.
+  After a round the results show on their own for 5 seconds (Enter skips the wait), then the
+  leaderboard fades in and each player types up to 3 initials and presses Enter (Enter alone
+  keeps P1 / P2). Results are saved the moment the round ends, so quitting early loses
+  nothing. L on the menu shows the leaderboard any time. Delete `leaderboard.json` to reset
+  it. Set in `LEADERBOARD*` in `game/config.py`.
 - **Streak multiplier:** shots that hit in a row raise your multiplier (x2 after 3 hits,
   x3 after 6, up to x4), and each target scores its points times your multiplier. A shot
   that hits nothing resets it to x1, so aiming beats holding the trigger down. The score

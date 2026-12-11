@@ -59,9 +59,10 @@ class App:
         # Leaderboard: after a round, players who made the list type initials one at a time.
         self.board = Leaderboard() if C.LEADERBOARD else None
         self.board_open = False  # menu: L shows the leaderboard of the chosen mode
-        self.naming = []         # players still to type their initials, best first
+        self.naming = []         # (player, saved entry) still to type initials, best first
         self.typed = ""          # initials typed so far for naming[0]
         self.new_entries = []    # entries saved after the last round (highlighted)
+        self.over_time = 0.0     # seconds since the round ended (the leaderboard waits, then fades in)
         self._round_scored = False
         self.game = self._new_game()
         self.renderer = Renderer(screen)
@@ -96,21 +97,33 @@ class App:
 
     # ---- leaderboard -----------------------------------------------------
     def _round_over(self):
-        """The round just ended: queue everyone who made the leaderboard to type initials."""
-        self.new_entries, self.typed = [], ""
-        if self.board:
-            self.naming = [p for p in self.game.ranking() if self.board.qualifies(self.mode[0], p.score)]
+        """The round just ended: save EVERY player's result right away (named P1 / P2 for now,
+        so nothing is lost if nobody types), then queue each player to type initials."""
+        self.new_entries, self.typed, self.naming, self.over_time = [], "", [], 0.0
+        if not self.board:
+            return
+        for p in self.game.ranking():
+            entry = self.board.add(self.mode[0], p.name, p.score, targets=p.targets, shots=p.shots,
+                                   accuracy=p.accuracy, best_streak=p.best_streak)
+            self.new_entries.append(entry)
+            self.naming.append((p, entry))
+
+    @property
+    def board_shown(self):
+        """0 before the leaderboard appears after a round, rising to 1 as it fades in."""
+        if self.over_time >= C.LEADERBOARD_DELAY + max(0.0, C.LEADERBOARD_FADE):
+            return 1.0
+        if C.LEADERBOARD_FADE <= 0:
+            return 0.0
+        return min(1.0, max(0.0, (self.over_time - C.LEADERBOARD_DELAY) / C.LEADERBOARD_FADE))
 
     def _type_initials(self, key, text):
-        """Keys while a player is typing initials: letters/digits, Backspace, Enter to save."""
+        """Keys while a player is typing initials: letters/digits, Backspace, Enter to save.
+        The entry is already saved; this only renames it."""
         if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-            p = self.naming.pop(0)
-            entry = self.board.add(self.mode[0], clean_name(self.typed, p.name), p.score, p.targets, p.accuracy)
-            if entry:
-                self.new_entries.append(entry)
+            p, entry = self.naming.pop(0)
+            self.board.rename(entry, clean_name(self.typed, p.name))
             self.typed = ""
-            # A teammate's new score may have pushed the next one off the list.
-            self.naming = [q for q in self.naming if self.board.qualifies(self.mode[0], q.score)]
         elif key == pygame.K_BACKSPACE:
             self.typed = self.typed[:-1]
         elif text and len(self.typed) < C.LEADERBOARD_NAME_LEN and text.upper() in NAME_CHARS:
@@ -121,18 +134,25 @@ class App:
         if not self.board:
             return None
         mode = self.mode[0]
-        entries = self.board.top(mode)
         naming = None
         if self.naming:
-            p = self.naming[0]
-            rank = 1 + sum(1 for e in entries if e["score"] >= p.score)
-            naming = (p, self.typed, rank, len(self.naming) - 1)
-        return {"mode": mode, "entries": entries, "new": [id(e) for e in self.new_entries],
-                "open": self.board_open, "naming": naming}
+            p, entry = self.naming[0]
+            naming = (p, self.typed, self.board.rank(mode, entry), len(self.naming) - 1)
+        return {"mode": mode, "entries": self.board.top(mode), "new": [id(e) for e in self.new_entries],
+                "open": self.board_open, "naming": naming, "shown": self.board_shown,
+                "size": self.board.size}
 
     def handle_key(self, key, text=""):
         """`text` is the character the key types (pygame's event.unicode), used for initials."""
         phase = self.game.phase
+        if phase == "over" and self.board and self.board_shown < 1.0:
+            # Before the leaderboard has appeared, Enter / Tab just bring it in now (so nobody
+            # restarts before typing initials); other keys wait.
+            if key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_TAB):
+                self.over_time = max(self.over_time, C.LEADERBOARD_DELAY + C.LEADERBOARD_FADE)
+            elif key == pygame.K_m:
+                self.audio.toggle_mute()
+            return
         if self.naming and phase == "over":
             self._type_initials(key, text)
             return
@@ -209,7 +229,9 @@ class App:
         if game.phase == "over" and not self._round_scored:
             self._round_scored = True
             self._round_over()
-        elif game.phase != "over":
+        elif game.phase == "over":
+            self.over_time += dt
+        else:
             self._round_scored = False
         self.renderer.board = self.board_view()
         self.audio.update(game)

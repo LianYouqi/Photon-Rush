@@ -70,11 +70,14 @@ BODY_RADIUS = 22
 AIM_LIMIT = 80                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
-# Leaderboard: the best scores of each game mode, saved in leaderboard.json (not committed:
-# it belongs to this computer). After a round, a player who makes the list types initials.
-# L on the menu shows it; the results screen shows it after every round.
+# Leaderboard: every player's result of every round is saved in leaderboard.json (not
+# committed: it belongs to this computer), per game mode. After a round the results show on
+# their own for LEADERBOARD_DELAY seconds, then the leaderboard fades in and each player types
+# initials. L on the menu shows it.
 LEADERBOARD = True
-LEADERBOARD_SIZE = 10          # scores kept per mode
+LEADERBOARD_SIZE = 10          # scores shown per mode (all of them are saved)
+LEADERBOARD_DELAY = 5.0        # seconds after a round before the leaderboard appears
+LEADERBOARD_FADE = 0.8         # seconds it takes to fade in
 LEADERBOARD_NAME_LEN = 3       # letters in a name (arcade-style initials)
 
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)

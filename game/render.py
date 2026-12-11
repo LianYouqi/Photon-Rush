@@ -556,7 +556,7 @@ class Renderer:
     # ---- leaderboard -----------------------------------------------------
     def draw_leaderboard(self, rect, mode, entries, new_ids=(), rows=None):
         """A panel listing the top scores: rank, name, points, targets and accuracy.
-        Entries in new_ids (just saved) are highlighted."""
+        Entries in new_ids (just saved) are highlighted when they are in the list shown."""
         rows = rows or C.LEADERBOARD_SIZE
         pygame.draw.rect(self.screen, PANEL, rect, border_radius=18)
         pygame.draw.rect(self.screen, BORDER, rect, 1, border_radius=18)
@@ -594,8 +594,27 @@ class Renderer:
         self.text("Left / Right: other mode      L: close      Enter: play", 18, DIM,
                   center=(rect.centerx, rect.bottom + 26))
 
+    def _draw_faded(self, alpha, draw):
+        """Run draw() at the given opacity (0-1): it draws onto a see-through layer that is then
+        laid over the canvas, so whole panels can fade in."""
+        if alpha <= 0:
+            return
+        if alpha >= 1:
+            draw()
+            return
+        if getattr(self, "_layer", None) is None or self._layer.get_size() != self.screen.get_size():
+            self._layer = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        self._layer.fill((0, 0, 0, 0))
+        canvas, self.screen = self.screen, self._layer
+        try:
+            draw()
+        finally:
+            self.screen = canvas
+        self._layer.set_alpha(int(255 * alpha))
+        self.screen.blit(self._layer, (0, 0))
+
     def draw_naming(self):
-        """After a round: the player who made the leaderboard types initials."""
+        """After a round: each player types initials for their (already saved) score."""
         p, typed, rank, more = self.board["naming"]
         self.overlay.fill((8, 11, 20, 170))
         self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
@@ -604,7 +623,9 @@ class Renderer:
         box.center = (cx, cy)
         pygame.draw.rect(self.screen, PANEL, box, border_radius=22)
         pygame.draw.rect(self.screen, p.color, box, 3, border_radius=22)
-        self.text("NEW HIGH SCORE!", 40, (255, 196, 0), center=(cx, box.top + 46))
+        top = rank <= self.board["size"]   # made the list on screen
+        self.text("NEW HIGH SCORE!" if top else "GOOD GAME!", 40, (255, 196, 0) if top else TEXT,
+                  center=(cx, box.top + 46))
         self.text(f"{p.name}   {points_label(p.score)}   #{rank} in {self.board['mode']}", 22, p.color,
                   center=(cx, box.top + 94))
         n, size, gap = C.LEADERBOARD_NAME_LEN, 62, 14
@@ -626,12 +647,16 @@ class Renderer:
     def draw_over(self, game):
         self._dim_arena()
         board = self.board
-        # With the leaderboard on, the results move left to make room for it on the right.
-        cx = C.ARENA_X + (int(C.ARENA_W * 0.34) if board else C.ARENA_W // 2)
-        if board:
+        # The results start in the middle. After LEADERBOARD_DELAY the leaderboard fades in on the
+        # right while the results glide left to make room.
+        shown = board["shown"] if board else 0.0
+        glide = shown * shown * (3 - 2 * shown)            # ease in and out
+        cx = C.ARENA_X + int(C.ARENA_W * (0.5 + (0.34 - 0.5) * glide))
+        if shown > 0:
             rect = pygame.Rect(0, 0, 340, C.ARENA_H - 60)
             rect.center = (C.ARENA_X + int(C.ARENA_W * 0.81), C.ARENA_Y + C.ARENA_H // 2)
-            self.draw_leaderboard(rect, board["mode"], board["entries"], board["new"])
+            self._draw_faded(shown, lambda: self.draw_leaderboard(rect, board["mode"], board["entries"],
+                                                                  board["new"]))
         y = C.ARENA_Y + 140
         self.text("TIME!", 64, TEXT, center=(cx, y))
         if len(game.players) == 1:
@@ -656,8 +681,12 @@ class Renderer:
                 streak = f"   best streak {p.best_streak}" if C.STREAK else ""
                 self.text(f"{p.targets} hit   {p.accuracy}%{streak}", 20, DIM, midleft=(cx + 100, y + 2))
                 y += 50
+        if board and shown < 1.0 and not (shown > 0 and board["naming"]):
+            if shown == 0:   # still waiting for the leaderboard
+                self.text("Enter: show the leaderboard now", 18, DIM, center=(cx, C.ARENA_Y + C.ARENA_H - 50))
+            return
         if board and board["naming"]:   # typing initials comes first; no restart until it is done
-            self.draw_naming()
+            self._draw_faded(shown, self.draw_naming)
             return
         if int(self.t * 1.5) % 2 == 0:
             self.text("Press ENTER to play again", 32, TEXT, center=(cx, C.ARENA_Y + C.ARENA_H - 90))
