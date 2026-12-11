@@ -272,7 +272,8 @@ class Renderer:
             return
         back = math.atan2(-dy, -dx)                   # pointing back toward the shooter
         rng = random.Random(hash((round(b.x1), round(b.y1), b.shooter)))
-        size = C.WALL_SPARK_SIZE
+        # Wider lasers make a bigger burst (6 px is the normal size).
+        size = C.WALL_SPARK_SIZE * (max(1.0, b.width) / 6.0) ** C.WALL_SPARK_GROWTH
         ex, ey = int(end[0]), int(end[1])
         # Keep the burst inside the arena: it must not spill into the header or score strip.
         old_clip = self.screen.get_clip()
@@ -290,7 +291,8 @@ class Renderer:
         for _ in range(C.WALL_SPARKS):
             a = back + rng.uniform(-1.35, 1.35)
             reach = rng.uniform(26, 60) * size
-            r0, r1 = reach * 0.75 * spread, reach * (0.45 + 0.75 * spread)
+            edge = b.width / 2                       # start at the beam's edge, not hidden under it
+            r0, r1 = edge + reach * 0.75 * spread, edge + reach * (0.45 + 0.75 * spread)
             p_from = (end[0] + math.cos(a) * r0, end[1] + math.sin(a) * r0)
             p_to = (end[0] + math.cos(a) * r1, end[1] + math.sin(a) * r1)
             pygame.draw.line(self.screen, glow, p_from, p_to, max(2, round(5 * size)))

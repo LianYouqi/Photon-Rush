@@ -31,7 +31,9 @@ BEAM_SECONDS = 0.22            # how long a laser stays on screen (drawing only;
 BEAM_GROW_SECONDS = 0.04       # the beam shoots out from the muzzle over this time, then fades
 BEAM_SHIMMER = 0.35            # how much the beam's width and brightness flicker (0 = steady)
 WALL_SPARKS = 10               # sparks where a laser hits the arena's edge (0 = none)
-WALL_SPARK_SIZE = 1.0          # size of those sparks and the impact flash (1.0 = normal)
+WALL_SPARK_SIZE = 1.0          # size of those sparks and the impact flash for a 6 px laser (1.0 = normal)
+WALL_SPARK_GROWTH = 0.5        # how much wider lasers make bigger sparks: 0 = same for every width,
+                               # 0.5 = 4x the width gives 2x the sparks, 1 = in step with the width
 
 # Streak multiplier: shots that hit in a row raise your multiplier, and every target
 # you hit scores its points x your multiplier. A shot that hits nothing resets it to x1,
