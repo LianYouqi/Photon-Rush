@@ -67,7 +67,7 @@ LASER_COLORS = [None, None]    # P1, P2: each laser in its player's colour, so s
 # turn the blaster instead, and the calibration tool skips the slide step.
 SLIDE = False
 BODY_RADIUS = 22
-AIM_LIMIT = 80                 # degrees either side of straight-inward
+AIM_LIMIT = 87.5                 # degrees either side of straight-inward
 EDGE_MARGIN = 40               # keeps blasters off the arena corners
 
 # Leaderboard: every player's result of every round is saved in leaderboard.json (not
@@ -144,8 +144,8 @@ ABILITY_TYPES = {
                      glitch_every=(0.1, 0.3), glitch_distance=80, duration=10.0),
 }
 GROW_WIDTH_BONUS = 30              # px added to the laser while "grow" is active
-RICOCHET_BOUNCES = 2               # wall bounces per shot while "ricochet" is active (0 = none).
-                                   # The wall the blasters sit on absorbs the beam instead.
+RICOCHET_BOUNCES = 3               # wall bounces per shot while "ricochet" is active (0 = none),
+                                   # off every wall, the blasters' own bottom wall included.
 
 # Difficulty ramp: new targets get smaller and faster as the round goes on, reaching
 # these multipliers when the timer hits zero (1.0 = no change). Points don't change.

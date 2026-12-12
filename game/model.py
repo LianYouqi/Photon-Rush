@@ -546,8 +546,8 @@ class Game:
         within (target radius + half the beam width) of the beam's center line.
         A piercing beam hits EVERY target it touches; a normal beam stops at the first.
         With the "ricochet" ability the beam bounces off the walls like a mirror, up to
-        RICOCHET_BOUNCES times; the wall the shooter's blaster is on absorbs it instead,
-        so a shot never comes back at the players. A target is hit at most once per shot.
+        RICOCHET_BOUNCES times, the players' own wall included (blasters never block a beam,
+        so it just passes over them). A target is hit at most once per shot.
         """
         ox, oy = p.pos
         dx, dy = p.direction
@@ -574,7 +574,7 @@ class Game:
                 seen.add(id(tg))
             ox, oy = ox + dx * t_wall, oy + dy * t_wall
             path.append((ox, oy))
-            if leg == bounces or p.edge in walls:      # out of bounces, or its own wall absorbs it
+            if leg == bounces:                         # out of bounces
                 break
             if walls & {"left", "right"}:
                 dx = -dx
