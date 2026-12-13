@@ -144,12 +144,14 @@ class Target:
 
 @dataclass
 class Pop:
-    """Short burst effect left behind when a target is hit."""
+    """A hit target being zapped out of existence (drawn for POP_SECONDS). The target itself is
+    already gone from the game, so it can't be hit again while this plays."""
     x: float
     y: float
     radius: float = 24.0
     color: tuple = (235, 64, 52)
     age: float = 0.0
+    ability: str | None = None   # a power-up's ability, so its zap shows the power-up's look
 
 
 # ---- checking target settings ---------------------------------------------
@@ -694,7 +696,7 @@ class Game:
         for target, shooters in claims.values():
             winner = self.rng.choice(shooters)
             self.targets.remove(target)
-            self.pops.append(Pop(target.x, target.y, target.radius, target.color))
+            self.pops.append(Pop(target.x, target.y, target.radius, target.color, ability=target.ability))
             if target.ability:   # a power-up: gives an ability, counts toward the streak, scores its points
                 self._give_ability(winner, target.ability, target.duration)
                 self.events.append(("ability", winner.idx, target.ability, target.x, target.y, target.color))

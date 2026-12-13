@@ -153,7 +153,8 @@ TARGET_RAMP = True
 TARGET_RAMP_SIZE = 0.7         # x size at the end of the round
 TARGET_RAMP_SPEED = 1.6        # x speed at the end of the round
 TARGET_MIN_RADIUS = 8          # the ramp never shrinks a target below this
-POP_SECONDS = 0.35             # length of the hit burst effect
+POP_SECONDS = 1.0              # seconds a hit target takes to be zapped out of existence (flash,
+                               # electric arcs and glitching, then it collapses into a line and a dot)
 
 # Physical blasters (used with: python -m game --input hub)
 # Both blasters plug into ONE hub (ports are in hub/blaster_hub.py). HUB_NAME is that hub's

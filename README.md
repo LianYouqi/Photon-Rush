@@ -105,7 +105,9 @@ Modes are listed in `MODES` in `game/config.py`.
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
-- **Feedback:** hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
+- **Feedback:** a hit target is zapped out of existence over 1 s (`POP_SECONDS`): it flashes
+  white, crackles with electric arcs and glitches (colour split, torn slices, flicker), then
+  collapses into a line and a dot like an old screen switching off. Also hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
   and music are wired in and play automatically when their files are in `assets/`. Present so far:
   the laser shot (`sounds/shot.wav`, an original chiptune "pew"), the power-up sound (`sounds/power_up.ogg`), a glitchy glass crack when a ricochet target is hit
   (`sounds/ricochet_crack.wav`), soft pops for target hits (3 random versions per target type:

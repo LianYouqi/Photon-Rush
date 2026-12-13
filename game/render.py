@@ -273,17 +273,95 @@ class Renderer:
             self.text("?", int(s * 2), color, center=center)
 
     def draw_pop(self, pop):
-        prog = pop.age / C.POP_SECONDS
+        """A hit target zapped out of existence over POP_SECONDS: a white-hot flash and a burst,
+        electric arcs crackling off it, glitching that gets worse (colour split, torn slices,
+        flicker), then it collapses into a line and a dot like an old screen switching off."""
+        total = max(1e-6, C.POP_SECONDS)
+        prog = min(1.0, pop.age / total)
         c = self.to_screen(pop.x, pop.y)
-        color = lerp(pop.color, BG, prog)
-        k = pop.radius / 24              # the burst scales with the target's size
-        pygame.draw.circle(self.screen, color, c, int(pop.radius * (0.8 + 1.6 * prog)), 3)
-        for i in range(8):
-            a = i * math.pi / 4 + 0.4
-            r0, r1 = k * (14 + 36 * prog), k * (24 + 44 * prog)
-            pygame.draw.line(self.screen, color,
-                             (c[0] + math.cos(a) * r0, c[1] + math.sin(a) * r0),
-                             (c[0] + math.cos(a) * r1, c[1] + math.sin(a) * r1), 3)
+        k = pop.radius / 24              # everything scales with the target's size
+
+        burst = min(1.0, pop.age / min(0.35, total))       # the burst ring and rays
+        if burst < 1:
+            color = lerp(lighten(pop.color, 0.4), BG, burst)
+            pygame.draw.circle(self.screen, color, c, int(pop.radius * (0.8 + 1.6 * burst)), 3)
+            for i in range(8):
+                a = i * math.pi / 4 + 0.4
+                r0, r1 = k * (14 + 36 * burst), k * (24 + 44 * burst)
+                pygame.draw.line(self.screen, color,
+                                 (c[0] + math.cos(a) * r0, c[1] + math.sin(a) * r0),
+                                 (c[0] + math.cos(a) * r1, c[1] + math.sin(a) * r1), 3)
+
+        collapse = 0.75                                    # the last quarter is the switch-off
+        if prog < collapse:
+            g = prog / collapse                            # glitch strength, 0 -> 1
+            if random.random() > 0.1 + 0.45 * g:           # flickers more and more
+                self._draw_glitched_target(pop, c, g)
+            if random.random() < 0.75:                     # crackling arcs, fewer as it dies
+                for _ in range(random.randint(1, 3)):
+                    self._draw_arc(c, pop.radius, lighten(pop.color, 0.7))
+        else:
+            self._draw_switch_off(pop, c, (prog - collapse) / (1 - collapse))
+
+    def _draw_glitched_target(self, pop, c, g):
+        """The target, white-hot at first, split into red / cyan copies and torn into slices."""
+        r = pop.radius
+        flash = max(0.0, 1 - pop.age / 0.12)
+        body = lerp(pop.color, (255, 255, 255), 0.25 + 0.75 * flash)
+        size = int(2 * r + 6)
+        surf = pygame.Surface((size, size), pygame.SRCALPHA)
+        h = size / 2
+        if pop.ability:                                    # a power-up keeps its hexagon and icon
+            hexagon = [(h + r * math.cos(math.pi / 3 * i + math.pi / 6),
+                        h + r * math.sin(math.pi / 3 * i + math.pi / 6)) for i in range(6)]
+            pygame.draw.polygon(surf, lerp(BG, body, 0.5), hexagon)
+            pygame.draw.polygon(surf, body, hexagon, 3)
+            screen, self.screen = self.screen, surf
+            self.draw_ability_icon(pop.ability, (h, h), r * 0.55, TEXT)
+            self.screen = screen
+        else:
+            draw_bullseye(surf, body, (h, h), r)
+        x0, y0 = c[0] - h, c[1] - h
+
+        split = int((2 + 9 * g) * max(0.6, r / 24))
+        for dx, tint in ((-split, (255, 60, 90, 150)), (split, (60, 230, 255, 150))):
+            ghost = surf.copy()
+            ghost.fill(tint, special_flags=pygame.BLEND_RGBA_MULT)
+            self.screen.blit(ghost, (x0 + dx, y0 + random.randint(-1, 1)))
+
+        strip = max(3, int(r / 4))                          # torn horizontal slices
+        for y in range(0, size, strip):
+            dx = random.uniform(-1, 1) * r * 0.6 * g if random.random() < 0.25 + 0.5 * g else 0
+            self.screen.blit(surf, (x0 + dx, y0 + y), pygame.Rect(0, y, size, strip))
+
+    def _draw_arc(self, c, r, color):
+        """A jagged spark of electricity leaping off the target."""
+        a = random.uniform(0, 2 * math.pi)
+        length = r * random.uniform(1.1, 2.0)
+        ux, uy = math.cos(a), math.sin(a)
+        pts = []
+        for i in range(6):
+            d = r * 0.4 + length * i / 5
+            jag = random.uniform(-1, 1) * r * 0.25 if 0 < i < 5 else 0
+            pts.append((c[0] + ux * d - uy * jag, c[1] + uy * d + ux * jag))
+        pygame.draw.lines(self.screen, color, False, pts, 2)
+
+    def _draw_switch_off(self, pop, c, s):
+        """Squash into a bright horizontal line, then shrink to a dot and vanish."""
+        r = pop.radius
+        glow = lerp(lighten(pop.color, 0.6), (255, 255, 255), s)
+        if s < 0.6:
+            t = s / 0.6
+            w, hgt = 2 * r * (1 + 0.5 * t), max(2, 2 * r * (1 - t) ** 2)
+            rect = pygame.Rect(0, 0, int(w), int(hgt))
+            rect.center = c
+            pygame.draw.rect(self.screen, glow, rect)
+        else:
+            t = (s - 0.6) / 0.4
+            w = 3 * r * (1 - t)
+            if w >= 2:
+                pygame.draw.line(self.screen, glow, (c[0] - w / 2, c[1]), (c[0] + w / 2, c[1]), 2)
+            pygame.draw.circle(self.screen, (255, 255, 255), c, max(1, int(4 * max(0.6, r / 24) * (1 - t))))
 
     def draw_beam(self, b):
         """A shot: the beam shoots out from the muzzle (BEAM_GROW_SECONDS), then flickers as it
