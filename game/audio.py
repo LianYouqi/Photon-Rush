@@ -5,6 +5,7 @@ If the audio device is unavailable or a file is missing, the affected sound
 is skipped and the game carries on silently.
 """
 
+import random
 import time
 
 import pygame
@@ -12,7 +13,8 @@ import pygame
 from . import assets
 from . import config as C
 
-# event name -> sound file name (assets/sounds/<name>.wav)
+# event name -> sound file name (assets/sounds/<name>.wav). Numbered variants (<name>_1, <name>_2,
+# ...) are loaded too, and each play picks one of them at random.
 EVENT_SOUNDS = {
     "shot": "shot",
     "target": "target_pop",
@@ -20,6 +22,8 @@ EVENT_SOUNDS = {
     "round_start": "countdown",
     "round_end": "round_end",
 }
+
+# A target hit plays target_<kind> (e.g. target_small_1..3) if that exists, otherwise target_pop.
 
 # ability name -> an extra sound for picking up that ability, played on top of "power_up"
 ABILITY_SOUNDS = {"ricochet": "ricochet_crack"}
@@ -32,7 +36,7 @@ class AudioManager:
     def __init__(self):
         self.enabled = False
         self.muted = False
-        self._sounds = {}        # name -> pygame Sound, or None if missing/unloadable
+        self._sounds = {}        # name -> list of pygame Sounds (empty if missing/unloadable)
         self._music_name = None
         self._next_track = None  # (path, start time): plays once the old track has faded out
         self._phase = None
@@ -45,23 +49,23 @@ class AudioManager:
             print(f"Audio disabled: {exc}")
 
     # ---- sound effects -------------------------------------------------
-    def _sound(self, name):
+    def _variants(self, name):
         if name not in self._sounds:
-            sound = None
-            path = assets.find_sound(name)
-            if path is not None:
+            sounds = []
+            for path in assets.find_sounds(name):
                 try:
-                    sound = pygame.mixer.Sound(str(path))
+                    sounds.append(pygame.mixer.Sound(str(path)))
                 except pygame.error as exc:
                     print(f"Could not load sound {path.name}: {exc}")
-            self._sounds[name] = sound
+            self._sounds[name] = sounds
         return self._sounds[name]
 
     def play(self, name):
         if not self.enabled or self.muted:
             return
-        sound = self._sound(name)
-        if sound is not None:
+        sounds = self._variants(name)
+        if sounds:
+            sound = random.choice(sounds)
             sound.set_volume(C.SFX_VOLUME)
             sound.play()
 
@@ -69,6 +73,8 @@ class AudioManager:
         """Play the sound for each game event (events are tuples starting with a name)."""
         for event in events:
             name = EVENT_SOUNDS.get(event[0])
+            if event[0] == "target" and len(event) > 6 and self._variants(f"target_{event[6]}"):
+                name = f"target_{event[6]}"     # this target type has its own sounds
             if name:
                 self.play(name)
             if event[0] == "ability" and event[2] in ABILITY_SOUNDS:

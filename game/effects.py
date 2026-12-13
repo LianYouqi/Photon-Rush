@@ -59,7 +59,7 @@ class Effects:
             if kind == "shot":
                 self.add_shake(C.SHAKE_SHOT)
             elif kind == "target":
-                _, idx, x, y, points, color = event
+                _, idx, x, y, points, color, *_ = event
                 self.burst(x, y, color, min(60, 18 + 6 * max(0, points // 100 - 1)))   # bigger bursts for pricier hits
                 self.popups.append(Popup(x, y - 30, f"+{points:,}", game.players[idx].color))
                 self.add_shake(C.SHAKE_HIT)

@@ -301,7 +301,7 @@ class Game:
         self.spawn_timer = 0.0
         self.ability_timer = 0.0
         self.beams: list[Beam] = []
-        # ("shot", idx) / ("target", idx, x, y, points scored, color) / ("streak_up", idx, multiplier)
+        # ("shot", idx) / ("target", idx, x, y, points scored, color, kind) / ("streak_up", idx, multiplier)
         # / ("streak_lost", idx, multiplier it had) / ("ability", idx, name, x, y, color)
         # / ("ability_end", idx, name) / ("round_start",) / ("round_end",), drained by the caller
         self.events: list[tuple] = []
@@ -703,4 +703,4 @@ class Game:
             points = target.points * winner.multiplier
             winner.score += points
             winner.targets += 1
-            self.events.append(("target", winner.idx, target.x, target.y, points, target.color))
+            self.events.append(("target", winner.idx, target.x, target.y, points, target.color, target.kind))

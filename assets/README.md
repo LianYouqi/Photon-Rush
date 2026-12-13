@@ -9,11 +9,15 @@ its built-in look), so you can add files one at a time.
 | File name | Plays when |
 |---|---|
 | `shot` | a blaster fires |
-| `target_pop` | a target is hit |
+| `target_<type>` (e.g. `target_small_1`, `_2`, `_3`) | a target of that type is hit; falls back to `target_pop` |
+| `target_pop` | a target is hit (when its type has no sounds of its own) |
 | `countdown` | a round starts |
 | `round_end` | the timer reaches zero |
 | `power_up` | an ability target is hit |
 | `ricochet_crack` | a ricochet target is hit (on top of `power_up`) |
+
+Any sound can have several versions: name them `<name>_1`, `<name>_2`, and so on (no gaps
+in the numbers), and each time it plays one of them is picked at random.
 
 ## music/  (`.ogg` recommended; `.mp3` and `.wav` also work)
 

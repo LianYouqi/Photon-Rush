@@ -31,6 +31,17 @@ def find_sound(name):
     return _find("sounds", name, SOUND_EXTS)
 
 
+def find_sounds(name):
+    """Every version of a sound: <name>.wav|ogg|mp3 plus numbered variants <name>_1, <name>_2, ...
+    (in order, stopping at the first missing number). Empty list if there are none."""
+    paths = [path for path in [find_sound(name)] if path is not None]
+    n = 1
+    while (path := find_sound(f"{name}_{n}")) is not None:
+        paths.append(path)
+        n += 1
+    return paths
+
+
 def find_music(name):
     """assets/music/<name>.ogg|mp3|wav, or None."""
     return _find("music", name, MUSIC_EXTS)
