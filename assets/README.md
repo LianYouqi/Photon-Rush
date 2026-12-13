@@ -13,6 +13,7 @@ its built-in look), so you can add files one at a time.
 | `countdown` | a round starts |
 | `round_end` | the timer reaches zero |
 | `power_up` | an ability target is hit |
+| `ricochet_crack` | a ricochet target is hit (on top of `power_up`) |
 
 ## music/  (`.ogg` recommended; `.mp3` and `.wav` also work)
 

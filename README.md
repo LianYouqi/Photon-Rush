@@ -107,7 +107,8 @@ Modes are listed in `MODES` in `game/config.py`.
   end ring turns white when it would hit.
 - **Feedback:** hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
   and music are wired in and play automatically when their files are in `assets/`. Present so far:
-  the laser shot (`sounds/shot.wav`, an original chiptune "pew"), the power-up sound (`sounds/power_up.ogg`), the menu music
+  the laser shot (`sounds/shot.wav`, an original chiptune "pew"), the power-up sound (`sounds/power_up.ogg`), a glitchy glass crack when a ricochet target is hit
+  (`sounds/ricochet_crack.wav`), the menu music
   (`music/menu.mp3`), which loops on the start and results screens, and the round music
   (`music/round.ogg`), which loops during a round. Each track fades out and the next fades in
   when a round starts or ends (`MUSIC_FADE_SECONDS` in `game/config.py`). The other sounds are

@@ -21,6 +21,9 @@ EVENT_SOUNDS = {
     "round_end": "round_end",
 }
 
+# ability name -> an extra sound for picking up that ability, played on top of "power_up"
+ABILITY_SOUNDS = {"ricochet": "ricochet_crack"}
+
 # game phase -> music file name (assets/music/<name>.ogg)
 PHASE_MUSIC = {"ready": "menu", "over": "menu", "playing": "round"}
 
@@ -68,6 +71,8 @@ class AudioManager:
             name = EVENT_SOUNDS.get(event[0])
             if name:
                 self.play(name)
+            if event[0] == "ability" and event[2] in ABILITY_SOUNDS:
+                self.play(ABILITY_SOUNDS[event[2]])
 
     # ---- music ---------------------------------------------------------
     def play_music(self, name):

@@ -2,7 +2,7 @@
 
 List every asset that is not original work: file, author, source URL, license.
 
-Original to this project: `sounds/shot.wav`.
+Original to this project: `sounds/shot.wav`, `sounds/ricochet_crack.wav`.
 
 | File | Author | Source | License |
 |---|---|---|---|
