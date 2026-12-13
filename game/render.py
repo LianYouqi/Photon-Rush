@@ -8,6 +8,7 @@ import pygame
 from input.controller import BOUNCE_KEYS, KEYMAPS, LASER_KEYS
 
 from . import config as C
+from . import hud
 from .model import Game, Player
 
 BG = (13, 17, 28)
@@ -17,6 +18,7 @@ BORDER = (70, 82, 110)
 TEXT = (230, 235, 245)
 DIM = (130, 140, 165)
 RED = (255, 90, 90)
+ARENA_BG = (16, 21, 34)
 
 # Unit-sized outlines, pointing along +x so they can be rotated to face inward.
 SHAPES = {
@@ -142,7 +144,7 @@ class Renderer:
     def draw_arena(self, game):
         ax, ay, aw, ah = C.ARENA_X, C.ARENA_Y, C.ARENA_W, C.ARENA_H
         arena = pygame.Rect(ax, ay, aw, ah)
-        pygame.draw.rect(self.screen, (16, 21, 34), arena)
+        pygame.draw.rect(self.screen, ARENA_BG, arena)
         rows = 19                                   # square grid cells, however wide the arena is
         cols = max(1, round(aw / (ah / rows)))
         for i in range(1, cols):
@@ -156,6 +158,7 @@ class Renderer:
         for p in game.players:
             if C.SLIDE:      # no track to draw when blasters stay put
                 self.draw_rail(p)
+        self.draw_hud(game)                 # behind the targets, so it never hides one
         for tg in game.targets:
             self.draw_target(tg)
         for pop in game.pops:
@@ -169,6 +172,51 @@ class Renderer:
             self.draw_blaster(p)
         if self._effects:
             self._effects.draw(self)
+
+    def draw_hud(self, game):
+        """Each player's score, big, in a column above their own blaster (see hud.py). It is
+        half see-through between hits, then lights up, grows and counts up when it scores, with
+        a "+N" floating beside it. Under it: the streak multiplier and progress to the next one."""
+        if not C.HUD_SCORE or game.phase != "playing":
+            return
+        fx = self._effects
+        for p in game.players:
+            x, y = self.to_screen(*hud.score_spot(p))
+            shown = fx.shown.get(p.idx, p.score) if fx else p.score
+            bump = fx.bump.get(p.idx, 0.0) if fx else 0.0
+            img = self.font(round(84 * (1 + 0.15 * bump))).render(f"{int(shown):,}", True,
+                                                                  lighten(p.color, 0.1 + 0.5 * bump))
+            img.set_alpha(int(255 * (C.HUD_SCORE_ALPHA + (1 - C.HUD_SCORE_ALPHA) * bump)))
+            rect = img.get_rect(center=(x, y))
+            self.screen.blit(img, rect)
+            for g in (fx.gains if fx else ()):
+                if g.idx == p.idx:
+                    t = g.age / g.life
+                    gain = self.font(30).render(f"+{g.points:,}", True, lighten(p.color, 0.5))
+                    gain.set_alpha(int(255 * (1 - t * t)))
+                    self.screen.blit(gain, gain.get_rect(midleft=(rect.right + 12, rect.centery - 8 - 70 * t)))
+            if C.STREAK:
+                self._draw_hud_streak(p, x, rect.bottom + 6)
+
+    def _draw_hud_streak(self, p, x, top):
+        """The multiplier ("x3") and one pip per hit toward the next one (all lit at the max)."""
+        step, maxed = max(1, C.STREAK_STEP), p.multiplier >= C.STREAK_MAX
+        lit = step if maxed else p.streak % step
+        y = top + 12
+        pips_w = step * 22 - 6
+        width = pips_w + (58 if p.multiplier > 1 else 0)
+        x0 = x - width // 2
+        if p.multiplier > 1:
+            pill = pygame.Rect(x0, y - 12, 48, 24)
+            pygame.draw.rect(self.screen, lerp(ARENA_BG, p.color, 0.85), pill, border_radius=12)
+            self.text(f"x{p.multiplier}", 18, BG, center=pill.center)
+            x0 = pill.right + 10
+        for i in range(step):
+            c = (x0 + i * 22 + 8, y)
+            if i < lit:
+                pygame.draw.circle(self.screen, lerp(ARENA_BG, lighten(p.color, 0.3 if maxed else 0.0), 0.9), c, 8)
+            else:
+                pygame.draw.circle(self.screen, lerp(ARENA_BG, p.color, 0.35), c, 8, 2)
 
     def draw_rail(self, p: Player):
         (x0, y0), (x1, y1) = (self.to_screen(*self._edge_pt(p, s)) for s in (0.0, 1.0))

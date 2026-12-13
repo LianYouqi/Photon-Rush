@@ -48,6 +48,14 @@ STREAK_CALLOUTS = {2: "HEATING UP!", 3: "ON FIRE!", 4: "UNSTOPPABLE!"}
 MILESTONE_CALLOUTS = {5000: "NICE!", 10000: "AWESOME!", 20000: "LEGENDARY!"}
 FIRE_TEXT = True               # the callouts burn: flame-coloured, glowing text with fire rising off it
 
+# In-arena HUD: each player's score floats in a column straight above their own blaster, near
+# the top of the arena, so nobody has to look down at the score strip while playing. It sits
+# behind the targets, lights up and counts up when it grows, and shows the streak under it.
+# Positions are fractions of the arena's height, from the top.
+HUD_SCORE = True
+HUD_SCORE_Y = 0.13
+HUD_SCORE_ALPHA = 0.45         # how solid the score is between hits (1 = fully solid)
+
 # Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
 # also hits targets it only passes near. Each player has their own size.
 LASER_WIDTHS = [6, 6]          # starting width for P1, P2

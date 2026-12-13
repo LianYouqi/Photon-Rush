@@ -106,6 +106,11 @@ Modes are listed in `MODES` in `game/config.py`.
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
+- **In-arena score:** during a round each player's score floats in big numbers straight above
+  their own blaster, near the top of the arena, so you never have to look down at the score
+  strip. It sits behind the targets, lights up and counts up when it grows with a "+N" beside
+  it, and shows the streak multiplier and the hits toward the next one (`HUD_SCORE`,
+  `HUD_SCORE_Y`, `HUD_SCORE_ALPHA`).
 - **Feedback:** a hit target is zapped out of existence over 1 s (`POP_SECONDS`): it flashes
   white, crackles with electric arcs and glitches (colour split, torn slices, flicker), then
   collapses into a line and a dot like an old screen switching off. Also hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds

@@ -62,6 +62,15 @@ class Popup:
     embers: float = 0.0      # flames owed (spawned a few per frame)
 
 
+@dataclass
+class Gain:
+    """A "+N" that floats up beside a player's in-arena score when it grows."""
+    idx: int
+    points: int
+    age: float = 0.0
+    life: float = 0.75
+
+
 class Effects:
     def __init__(self, seed=None):
         self.rng = random.Random(seed)
@@ -71,9 +80,15 @@ class Effects:
         self.flash = 0.0            # 0..1 screen flash strength
         self.flash_color = (255, 255, 255)
         self._flash_surface = None
+        # The in-arena score (see hud.py): what it shows counts up toward the real score.
+        self.shown: dict[int, float] = {}   # player idx -> score shown right now
+        self.bump: dict[int, float] = {}    # player idx -> 1 just after a gain, fading to 0
+        self.gains: list[Gain] = []
+        self._real: dict[int, int] = {}     # player idx -> real score last frame
 
     # ---- reacting to the game ------------------------------------------
     def handle(self, events, game):
+        self._track_scores(game)
         if not C.EFFECTS:
             return
         for event in events:
@@ -121,6 +136,24 @@ class Effects:
                 self.popups.append(Popup(x, y, f"{name} ended", (130, 140, 165), life=0.9))
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)
+
+    def _track_scores(self, game):
+        """Notice each player's score growing (for the count-up and the "+N"). A score that
+        went down means a new game: the display jumps straight to it."""
+        for p in game.players:
+            before = self._real.get(p.idx)
+            self._real[p.idx] = p.score
+            if before is None or p.score < before:
+                self.shown[p.idx] = float(p.score)
+                self.gains = [g for g in self.gains if g.idx != p.idx]
+            elif p.score > before:
+                last = next((g for g in reversed(self.gains) if g.idx == p.idx), None)
+                if last and last.age < 0.2:     # hits close together add up into one "+N"
+                    last.points += p.score - before
+                    last.age = min(last.age, 0.1)
+                else:
+                    self.gains.append(Gain(p.idx, p.score - before))
+                self.bump[p.idx] = 1.0
 
     @staticmethod
     def _near_blaster(p):
@@ -174,6 +207,15 @@ class Effects:
         self.popups = [pop for pop in self.popups if pop.age < pop.life]
         self.shake = max(0.0, self.shake - C.SHAKE_DECAY * dt)
         self.flash = max(0.0, self.flash - 2.5 * dt)
+        for idx, real in self._real.items():   # the in-arena score counts up toward the real one
+            shown = self.shown.get(idx, float(real))
+            if shown < real:
+                shown = min(float(real), shown + max((real - shown) * 10 * dt, 600 * dt))
+            self.shown[idx] = shown
+            self.bump[idx] = max(0.0, self.bump.get(idx, 0.0) - 2.5 * dt)
+        for g in self.gains:
+            g.age += dt
+        self.gains = [g for g in self.gains if g.age < g.life]
 
     def shake_offset(self):
         if not C.EFFECTS or self.shake <= 0:
