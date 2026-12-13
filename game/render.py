@@ -123,7 +123,7 @@ class Renderer:
 
     def draw_header(self, game):
         self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
-        self.text("P pause   F5 reload   M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
+        self.text("P pause   Backspace end round   F5 reload   M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
         secs = int(math.ceil(game.time_left))
         color = TEXT
         if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:

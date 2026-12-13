@@ -585,6 +585,14 @@ class Game:
                 dy = -dy
         return hits, path
 
+    def end_round(self):
+        """Finish the round now (the timer ran out, or a player ended it early)."""
+        if self.phase != "playing":
+            return
+        self.time_left = 0.0
+        self.phase = "over"
+        self.events.append(("round_end",))
+
     def aim_line(self, p):
         """Where p's laser would start and end if it fired right now: (x0, y0, x1, y1, will_hit)."""
         hits, path = self._trace(p)
@@ -640,9 +648,7 @@ class Game:
         if playing:
             self.time_left -= dt
             if self.time_left <= 0:
-                self.time_left = 0.0
-                self.phase = "over"
-                self.events.append(("round_end",))
+                self.end_round()
                 playing = False
 
         for b in self.beams:

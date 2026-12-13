@@ -156,12 +156,15 @@ class App:
         if self.naming and phase == "over":
             self._type_initials(key, text)
             return
-        if key == pygame.K_p and phase == "playing":
+        if key == pygame.key.key_code(C.END_ROUND_KEY) and phase == "playing":
+            self.set_paused(False)
+            self.game.end_round()             # straight to the results, scores saved as usual
+        elif key == pygame.K_p and phase == "playing":
             self.set_paused(not self.paused)
         elif key == pygame.K_m:
             self.audio.toggle_mute()
         elif self.paused:
-            return               # while paused only P (resume), M, F11 and Esc do anything
+            return               # while paused only P (resume), Backspace (end), M, F11 and Esc do anything
         elif key == pygame.K_F5:
             self.reload_target_settings()
         elif key in (pygame.K_RETURN, pygame.K_KP_ENTER) and phase == "ready" and self.tutorial_selected:

@@ -24,6 +24,7 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | Enter | start / restart a round |
 | Tab | results screen: back to the menu |
 | P | pause / resume a round |
+| Backspace | end the round now and go to the results (scores are saved as usual; also works while paused; `END_ROUND_KEY`) |
 | L | menu: show / hide the leaderboard |
 | A-Z, 0-9, Backspace, Enter | after a high score: type your initials |
 | M | mute |
