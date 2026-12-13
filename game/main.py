@@ -10,7 +10,7 @@ os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")
 
 import pygame  # noqa: E402  (must come after the scaling setting above)
 
-from input.controller import KEYMAPS, LASER_KEYS, KeyboardController
+from input.controller import BOUNCE_KEYS, KEYMAPS, LASER_KEYS, KeyboardController
 from input.hub_controller import HubController, HubLink, calibration_key, load_calibration
 
 from . import config as C
@@ -183,13 +183,23 @@ class App:
             self.change_mode(+1)
         elif key == pygame.K_TAB and phase == "over":
             self.game = self._new_game()       # back to the menu, same mode selected
-        elif C.LASER_SIZE_KEYS:
-            # Testing: each player's own keys resize only that player's laser.
-            for p, (shrink, grow, _label) in zip(self.game.players, LASER_KEYS):
-                if key == shrink:
-                    self.game.change_laser_width(p.idx, -1)
-                elif key == grow:
-                    self.game.change_laser_width(p.idx, +1)
+        else:
+            self._testing_keys(key)
+
+    def _testing_keys(self, key):
+        """Each player's own testing keys change only that player's laser: its size
+        (LASER_SIZE_KEYS) and its wall bounces (LASER_BOUNCE_KEYS)."""
+        for p in self.game.players:
+            if C.LASER_SIZE_KEYS and p.idx < len(LASER_KEYS):
+                shrink, grow, _label = LASER_KEYS[p.idx]
+                if key in (shrink, grow):
+                    self.game.change_laser_width(p.idx, -1 if key == shrink else +1)
+            if C.LASER_BOUNCE_KEYS and p.idx < len(BOUNCE_KEYS):
+                fewer, more, _label = BOUNCE_KEYS[p.idx]
+                if key in (fewer, more):
+                    n = self.game.change_bounces(p.idx, -1 if key == fewer else +1)
+                    extra = " (+ricochet)" if p.has("ricochet") else ""
+                    self.renderer.notify(f"{p.name} laser bounces: {n}{extra}", 1.5)
 
     def reload_target_settings(self):
         """F5: re-read the target settings from config.py and use them right away (for

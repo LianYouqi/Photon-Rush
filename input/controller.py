@@ -59,6 +59,12 @@ LASER_KEYS = [
     (pygame.K_9, pygame.K_0, "9 / 0"),
 ]
 
+# Testing: fewer / more wall bounces for each player's laser (with config.LASER_BOUNCE_KEYS).
+BOUNCE_KEYS = [
+    (pygame.K_3, pygame.K_4, "3 / 4"),
+    (pygame.K_7, pygame.K_8, "7 / 8"),
+]
+
 
 class KeyboardController(Controller):
     """Keyboard stand-in for a blaster. Keys move the slide/aim at a fixed

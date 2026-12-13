@@ -56,6 +56,7 @@ class Player:
     targets: int = 0   # targets hit
     shots: int = 0
     laser_width: float = 6.0   # px; this player's own beam width and hitbox (see Game.set_laser_width)
+    bounces: int = 0           # wall bounces on every shot (see Game.set_bounces); ricochet adds more
     pierce: bool = True        # piercing laser: goes to the wall and pops every target it touches
     laser_color: tuple | None = None   # (R, G, B) for the beam, or None for the player's own color
     hit_shots: int = 0         # shots that touched at least one target
@@ -65,6 +66,12 @@ class Player:
 
     def has(self, ability):
         return self.abilities.get(ability, 0) > 0
+
+    @property
+    def total_bounces(self):
+        """Wall bounces a shot gets: the player's own bounces, plus RICOCHET_BOUNCES while
+        "ricochet" is active."""
+        return self.bounces + (max(0, int(C.RICOCHET_BOUNCES)) if self.has("ricochet") else 0)
 
     @property
     def beam_width(self):
@@ -292,6 +299,7 @@ class Game:
         for p in self.players:
             self.set_laser_width(p.idx, C.LASER_WIDTHS[min(p.idx, len(C.LASER_WIDTHS) - 1)])
             self.set_pierce(p.idx, C.LASER_PIERCE[min(p.idx, len(C.LASER_PIERCE) - 1)])
+            self.set_bounces(p.idx, C.LASER_BOUNCES[min(p.idx, len(C.LASER_BOUNCES) - 1)])
             self.set_laser_color(p.idx, C.LASER_COLORS[min(p.idx, len(C.LASER_COLORS) - 1)])
         self.target_types: dict[str, dict] = {}   # name -> settings; see load_target_types
         self.ramp, self.ramp_size, self.ramp_speed = False, 1.0, 1.0
@@ -393,6 +401,16 @@ class Game:
     def change_laser_width(self, idx, steps):
         """Grow (steps > 0) or shrink (steps < 0) one player's laser by LASER_WIDTH_STEP per step."""
         return self.set_laser_width(idx, self.players[idx].laser_width + steps * C.LASER_WIDTH_STEP)
+
+    def set_bounces(self, idx, bounces):
+        """Set ONE player's own wall bounces per shot (0 to LASER_BOUNCES_MAX). Returns the value set."""
+        bounces = min(int(C.LASER_BOUNCES_MAX), max(0, int(bounces)))
+        self.players[idx].bounces = bounces
+        return bounces
+
+    def change_bounces(self, idx, steps):
+        """One more (steps > 0) or fewer (steps < 0) bounce per step for one player."""
+        return self.set_bounces(idx, self.players[idx].bounces + steps)
 
     def set_laser_color(self, idx, color):
         """Set ONE player's laser color: an (R, G, B) tuple with values 0-255, or None for
@@ -549,14 +567,14 @@ class Game:
         The beam has p's width: it touches a target when the target's center is
         within (target radius + half the beam width) of the beam's center line.
         A piercing beam hits EVERY target it touches; a normal beam stops at the first.
-        With the "ricochet" ability the beam bounces off the walls like a mirror, up to
-        RICOCHET_BOUNCES times, the players' own wall included (blasters never block a beam,
+        The beam bounces off the walls like a mirror, up to p.total_bounces times (the player's
+        own bounces plus RICOCHET_BOUNCES with the "ricochet" ability), the players' own wall included (blasters never block a beam,
         so it just passes over them). A target is hit at most once per shot.
         """
         ox, oy = p.pos
         dx, dy = p.direction
         reach = p.beam_width / 2
-        bounces = max(0, int(C.RICOCHET_BOUNCES)) if p.has("ricochet") else 0
+        bounces = p.total_bounces
         path, hits, seen = [(ox, oy)], [], set()
         for leg in range(bounces + 1):
             t_wall, walls = _ray_exit(ox, oy, dx, dy)

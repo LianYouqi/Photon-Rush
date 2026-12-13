@@ -61,6 +61,12 @@ LASER_SIZE_KEYS = True         # testing: 1 / 2 shrink / grow P1's laser, 9 / 0 
 # Per player, like the width.
 LASER_PIERCE = [True, True]    # P1, P2
 
+# Bounces: each player's laser bounces off the walls this many times on EVERY shot, even
+# without the ricochet power-up. Picking up ricochet adds RICOCHET_BOUNCES on top (they stack).
+LASER_BOUNCES = [0, 0]         # P1, P2
+LASER_BOUNCES_MAX = 50
+LASER_BOUNCE_KEYS = True       # testing: 3 / 4 fewer / more bounces for P1, 7 / 8 for P2
+
 # Laser color per player: None = the player's own color (blue for P1, orange for P2),
 # or an (R, G, B) tuple with each value 0-255, e.g. (0, 255, 120) for green.
 # Only the beam and its aim guide change; the blaster and score card keep the player's color.
@@ -156,7 +162,8 @@ ABILITY_TYPES = {
                      glitch_every=(0.1, 0.3), glitch_distance=80, duration=10.0),
 }
 GROW_WIDTH_BONUS = 30              # px added to the laser while "grow" is active
-RICOCHET_BOUNCES = 3               # wall bounces per shot while "ricochet" is active (0 = none),
+RICOCHET_BOUNCES = 3               # extra wall bounces per shot while "ricochet" is active, added to the
+                                   # player's own LASER_BOUNCES (0 = none),
                                    # off every wall, the blasters' own bottom wall included.
 
 # Difficulty ramp: new targets get smaller and faster as the round goes on, reaching

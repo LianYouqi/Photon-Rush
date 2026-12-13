@@ -5,7 +5,7 @@ import random
 
 import pygame
 
-from input.controller import KEYMAPS, LASER_KEYS
+from input.controller import BOUNCE_KEYS, KEYMAPS, LASER_KEYS
 
 from . import config as C
 from .model import Game, Player
@@ -480,7 +480,8 @@ class Renderer:
                 self.text(f"x{p.multiplier}", 17, BG, center=badge.center)
             active = p.abilities if game.phase == "playing" else {}
             pierce = "  pierce" if p.pierce and not active else ""   # make room for ability tags
-            info = self.text(f"laser {p.beam_width:g}px{pierce}", 15, DIM,
+            bounce = f"  {p.bounces} bounce{'' if p.bounces == 1 else 's'}" if p.bounces else ""
+            info = self.text(f"laser {p.beam_width:g}px{bounce}{pierce}", 15, DIM,
                              midleft=(card.x + 56, card.centery + 13))
             x = info.right + 8
             for ability, left in active.items():   # each active ability: its icon and seconds left
@@ -571,6 +572,9 @@ class Renderer:
         if C.LASER_SIZE_KEYS:
             keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, LASER_KEYS))
             self.text(f"Laser size (shrink / grow)   {keys}", 16, lerp(DIM, BG, 0.3), center=(cx, top + 488))
+        if C.LASER_BOUNCE_KEYS:
+            keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, BOUNCE_KEYS))
+            self.text(f"Laser bounces (fewer / more)   {keys}", 16, lerp(DIM, BG, 0.3), center=(cx, top + 508))
 
         # The ENTER box: a steady box whose border breathes, so it reads as "the next step"
         box = pygame.Rect(0, 0, 440, 72)
