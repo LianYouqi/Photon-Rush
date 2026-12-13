@@ -475,17 +475,18 @@ class Renderer:
 
     @staticmethod
     def shot_color(b):
-        """This shot's colour: the laser's colour nudged a little in hue, saturation and
-        brightness (LASER_TINT). Each shot gets its own shade, fixed for as long as it shows."""
+        """This shot's colour: a bright shade of the laser's colour. The hue swings a little
+        (warmer / cooler) and the saturation from pastel to vivid (LASER_TINT), but brightness
+        always stays high. Each shot gets its own shade, fixed for as long as it shows."""
         k = max(0.0, C.LASER_TINT)
         if k == 0:
             return b.color
         rng = random.Random(b.shooter * 1_000_003 + b.shot)
         c = pygame.Color(*b.color)
         h, s, v, a = c.hsva
-        c.hsva = ((h + rng.uniform(-6, 6) * k) % 360,                    # a touch warmer or cooler
-                  min(100.0, max(0.0, s + rng.uniform(-22, 6) * k)),     # paler or richer
-                  min(100.0, max(0.0, v + rng.uniform(-16, 4) * k)), a)  # deeper or brighter
+        c.hsva = ((h + rng.uniform(-11, 11) * k) % 360,                          # warmer or cooler
+                  min(100.0, max(25.0, s * (1 - rng.uniform(-0.05, 0.5) * k))),  # vivid to pastel
+                  min(100.0, max(90.0, v + rng.uniform(-3, 6))), a)              # always bright
         return (c.r, c.g, c.b)
 
     def draw_beam(self, b):
@@ -510,7 +511,7 @@ class Renderer:
         core_w = max(2, round(b.width / 3 * (1.0 + random.uniform(-s, s))))
         w = max(1, round(b.width))                  # the beam itself = its hitbox width
         glow_w = max(1, round((w + 8) * jitter))
-        glow_c, beam_c = lerp(BG, color, 0.25 * glow_f), lerp(BG, color, 0.7 * f)
+        glow_c, beam_c = lerp(BG, color, 0.3 * glow_f), lerp(BG, color, 0.9 * f)
         core_c = lerp(BG, (255, 255, 255), glow_f)
         done, head = 0.0, points[0]
         for (p, q), length in zip(zip(points, points[1:]), legs):

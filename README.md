@@ -102,8 +102,8 @@ Modes are listed in `MODES` in `game/config.py`.
 - **Aim limit and reachable targets:** blasters turn up to 80 degrees either side
   (`AIM_LIMIT`). Targets only appear and move where every player can aim at them, so a
   target low on the far side can never be out of reach.
-- **Laser shades:** every shot is a slightly different shade of the player's colour (lighter,
-  deeper, warmer or cooler), so P1 always fires blue and P2 orange but rapid fire looks alive
+- **Laser shades:** every shot is a different bright shade of the player's colour (warmer or
+  cooler, vivid or pastel), so P1 always fires blue and P2 orange but rapid fire looks alive
   (`LASER_TINT`, 0 = every shot the same).
 - **Lasers:** instant straight-line shots with a fire cooldown. They hit the
   first target on the line.
