@@ -112,7 +112,8 @@ Modes are listed in `MODES` in `game/config.py`.
   the laser shot (`sounds/shot.wav`, an original chiptune "pew"), the power-up sound (`sounds/power_up.ogg`), a glitchy glass crack when a ricochet target is hit
   (`sounds/ricochet_crack.wav`), soft pops for target hits (3 random versions per target type:
   `sounds/target_standard_1.wav` and so on; small is snappier, big is deeper), the menu music
-  (`music/menu.mp3`), which loops on the start and results screens, and the round music
+  (`music/menu.mp3`), which loops on the start and results screens (after a round it starts
+  15 s in, `RESULTS_MUSIC_START`), and the round music
   (`music/round.ogg`), which loops during a round. Each track fades out and the next fades in
   when a round starts or ends (`MUSIC_FADE_SECONDS` in `game/config.py`). The other sounds are
   still missing, so those moments are silent (names in `assets/README.md`).

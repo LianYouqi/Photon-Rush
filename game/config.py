@@ -83,6 +83,7 @@ LEADERBOARD_NAME_LEN = 3       # letters in a name (arcade-style initials)
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
 SFX_VOLUME = 0.8               # 0.0 - 1.0
 MUSIC_VOLUME = 0.5             # 0.0 - 1.0
+RESULTS_MUSIC_START = 15.0     # the menu music starts this many seconds in on the results screen
 MUSIC_FADE_SECONDS = 1.5       # music fades out when a round starts and fades back in when it ends (0 = cut)
 
 # Visual feedback

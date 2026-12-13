@@ -38,7 +38,7 @@ class AudioManager:
         self.muted = False
         self._sounds = {}        # name -> list of pygame Sounds (empty if missing/unloadable)
         self._music_name = None
-        self._next_track = None  # (path, start time): plays once the old track has faded out
+        self._next_track = None  # (path, when, seconds into it): plays once the old track has faded out
         self._phase = None
         try:
             # Small buffer keeps sound latency low (the game is about immediate feedback).
@@ -81,9 +81,10 @@ class AudioManager:
                 self.play(ABILITY_SOUNDS[event[2]])
 
     # ---- music ---------------------------------------------------------
-    def play_music(self, name):
-        """Switch to the named track, looping. The old track fades out over MUSIC_FADE_SECONDS,
-        then the new one fades in over the same time. With no file for the name, it just fades out."""
+    def play_music(self, name, start=0.0):
+        """Switch to the named track, looping, beginning `start` seconds in. The old track fades out
+        over MUSIC_FADE_SECONDS, then the new one fades in over the same time. With no file for
+        the name, it just fades out. Already playing that track: it carries on where it is."""
         if not self.enabled or name == self._music_name:
             return
         self._music_name = name
@@ -93,17 +94,20 @@ class AudioManager:
         if pygame.mixer.music.get_busy() and fade > 0:
             pygame.mixer.music.fadeout(int(fade * 1000))   # does not block: the game keeps running
             if path is not None:   # start the new track once the old one has faded (see update)
-                self._next_track = (path, time.perf_counter() + fade)
+                self._next_track = (path, time.perf_counter() + fade, start)
             return
         pygame.mixer.music.stop()
         if path is not None:
-            self._start_track(path, fade)
+            self._start_track(path, fade, start)
 
-    def _start_track(self, path, fade):
+    def _start_track(self, path, fade, start=0.0):
         try:
             pygame.mixer.music.load(str(path))
             pygame.mixer.music.set_volume(0.0 if self.muted else C.MUSIC_VOLUME)
-            pygame.mixer.music.play(-1, fade_ms=int(fade * 1000))
+            try:
+                pygame.mixer.music.play(-1, start=start, fade_ms=int(fade * 1000))
+            except pygame.error:   # a format that can't seek: play from the beginning instead
+                pygame.mixer.music.play(-1, fade_ms=int(fade * 1000))
         except pygame.error as exc:
             print(f"Could not play music {path.name}: {exc}")
 
@@ -112,11 +116,12 @@ class AudioManager:
         previous one to finish fading out."""
         if game.phase != self._phase:
             self._phase = game.phase
-            self.play_music(PHASE_MUSIC.get(game.phase))
+            start = C.RESULTS_MUSIC_START if game.phase == "over" else 0.0
+            self.play_music(PHASE_MUSIC.get(game.phase), max(0.0, start))
         if self._next_track and time.perf_counter() >= self._next_track[1]:
-            path, _ = self._next_track
+            path, _, start = self._next_track
             self._next_track = None
-            self._start_track(path, max(0.0, C.MUSIC_FADE_SECONDS))
+            self._start_track(path, max(0.0, C.MUSIC_FADE_SECONDS), start)
 
     def set_paused(self, paused):
         """Freeze every playing sound and the music where they are, or carry on from there."""
