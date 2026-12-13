@@ -43,6 +43,10 @@ STREAK = True                  # False = no multiplier, every target scores its 
 STREAK_STEP = 3                # hits in a row needed for each +1 to the multiplier
 STREAK_MAX = 4                 # the multiplier never goes above this
 SCORE_MILESTONES = [5000, 10000, 20000]   # a jingle and a popup when a player's score passes each
+# Big callout words shown with each streak level and milestone (a missing one shows plain text)
+STREAK_CALLOUTS = {2: "HEATING UP!", 3: "ON FIRE!", 4: "UNSTOPPABLE!"}
+MILESTONE_CALLOUTS = {5000: "NICE!", 10000: "AWESOME!", 20000: "LEGENDARY!"}
+FIRE_TEXT = True               # the callouts burn: flame-coloured, glowing text with fire rising off it
 
 # Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
 # also hits targets it only passes near. Each player has their own size.

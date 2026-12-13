@@ -114,7 +114,10 @@ Modes are listed in `MODES` in `game/config.py`.
   falling "womp womp" when it is lost (`sounds/streak_lost.wav`), and
   little fanfares when a score passes 5,000, 10,000 and 20,000 (`SCORE_MILESTONES`,
   `sounds/milestone_5000.wav` and so on), which lean toward the player's side in Double
-  (`SOUND_PAN`) and play louder than other sounds (`SOUND_BOOST`); soft pops for target hits (3 random versions per target type:
+  (`SOUND_PAN`) and play louder than other sounds (`SOUND_BOOST`). Each comes with a big callout
+  ("HEATING UP!", "ON FIRE!", "UNSTOPPABLE!", "NICE!", "AWESOME!", "LEGENDARY!":
+  `STREAK_CALLOUTS` / `MILESTONE_CALLOUTS`) that burns: flame-shaded, glowing letters with fire
+  rising off them, more fire for a higher streak (`FIRE_TEXT`); soft pops for target hits (3 random versions per target type:
   `sounds/target_standard_1.wav` and so on; small is snappier, big is deeper), the menu music
   (`music/menu.mp3`), which loops on the start and results screens (after a round it starts
   15 s in, `RESULTS_MUSIC_START`), and the round music
