@@ -8,7 +8,7 @@ while they aim, instead of in the score strip under the arena.
 
 from . import config as C
 
-MARGIN = 140   # keeps a column this far from the arena's sides, so wide text never runs off
+MARGIN = 180   # keeps a column this far from the arena's sides, so wide text never runs off
 
 
 def column_x(p):

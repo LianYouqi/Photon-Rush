@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import pygame
 
 from . import config as C
+from . import hud
 
 BG = (13, 17, 28)
 
@@ -103,7 +104,7 @@ class Effects:
             elif kind == "streak_up":
                 _, idx, mult = event
                 p = game.players[idx]
-                x, y = self._near_blaster(p)
+                x, y = hud.callout_spot(p, 0)
                 callout = C.STREAK_CALLOUTS.get(mult)
                 if callout:
                     self.popups.append(Popup(x, y, callout, p.color, life=1.4, size=44,
@@ -114,14 +115,14 @@ class Effects:
             elif kind == "milestone":
                 _, idx, score = event
                 p = game.players[idx]
-                x, y = self._near_blaster(p)
+                x, y = hud.callout_spot(p, 1)
                 callout = C.MILESTONE_CALLOUTS.get(score, f"{score:,}!")
-                self.popups.append(Popup(x, y - 90, callout, p.color, life=1.8, size=52,
+                self.popups.append(Popup(x, y, callout, p.color, life=1.8, size=52,
                                          sub=f"{score:,} POINTS", punch=True, fire=C.FIRE_TEXT * 1.0))
                 self.flash_screen(p.color, 0.25)
             elif kind == "streak_lost":
                 _, idx, mult = event
-                x, y = self._near_blaster(game.players[idx])
+                x, y = hud.callout_spot(game.players[idx], 0)
                 self.popups.append(Popup(x, y, f"x{mult} lost", (130, 140, 165), life=0.9))
             elif kind == "ability":
                 _, idx, name, x, y, color = event
@@ -157,7 +158,7 @@ class Effects:
 
     @staticmethod
     def _near_blaster(p):
-        """A spot just inside the arena in front of player p, for their streak messages."""
+        """A spot just inside the arena in front of player p (for "grow ended" and the like)."""
         x, y = p.pos
         cx, cy = C.ARENA_W / 2, C.ARENA_H / 2
         d = math.hypot(cx - x, cy - y) or 1.0

@@ -55,6 +55,8 @@ FIRE_TEXT = True               # the callouts burn: flame-coloured, glowing text
 HUD_SCORE = True
 HUD_SCORE_Y = 0.13
 HUD_SCORE_ALPHA = 0.45         # how solid the score is between hits (1 = fully solid)
+HUD_CALLOUT_Y = 0.36           # streak callouts ("ON FIRE!") and "x3 lost" appear here, under the score
+HUD_CALLOUT_GAP = 0.14         # milestone callouts ("AWESOME!") one row further down
 
 # Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
 # also hits targets it only passes near. Each player has their own size.

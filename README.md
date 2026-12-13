@@ -121,6 +121,7 @@ Modes are listed in `MODES` in `game/config.py`.
   little fanfares when a score passes 5,000, 10,000 and 20,000 (`SCORE_MILESTONES`,
   `sounds/milestone_5000.wav` and so on), which lean toward the player's side in Double
   (`SOUND_PAN`) and play louder than other sounds (`SOUND_BOOST`). Each comes with a big callout
+  under that player's in-arena score (`HUD_CALLOUT_Y`, `HUD_CALLOUT_GAP`)
   ("HEATING UP!", "ON FIRE!", "UNSTOPPABLE!", "NICE!", "AWESOME!", "LEGENDARY!":
   `STREAK_CALLOUTS` / `MILESTONE_CALLOUTS`) that burns: flame-shaded, glowing letters with fire
   rising off them, more fire for a higher streak (`FIRE_TEXT`); soft pops for target hits (3 random versions per target type:
