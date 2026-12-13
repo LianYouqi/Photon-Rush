@@ -308,6 +308,7 @@ class Game:
         # / ("ability_end", idx, name) / ("milestone", idx, score passed) / ("round_start",)
         # / ("round_end",), drained by the caller
         self.events: list[tuple] = []
+        self.ended_early = False   # the last round was ended with the end-round key
         self.phase = "ready"            # ready -> playing -> over
         self.time_left = float(round_seconds)
 
@@ -585,10 +586,11 @@ class Game:
                 dy = -dy
         return hits, path
 
-    def end_round(self):
-        """Finish the round now (the timer ran out, or a player ended it early)."""
+    def end_round(self, early=False):
+        """Finish the round now: the timer ran out, or a player ended it early (early=True)."""
         if self.phase != "playing":
             return
+        self.ended_early = early
         self.time_left = 0.0
         self.phase = "over"
         self.events.append(("round_end",))

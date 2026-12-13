@@ -102,6 +102,9 @@ class App:
         self.new_entries, self.typed, self.naming, self.over_time = [], "", [], 0.0
         if not self.board:
             return
+        if self.game.ended_early and not C.LEADERBOARD_SAVE_ENDED:
+            self.renderer.notify("Round ended early: scores not saved to the leaderboard", 4.0)
+            return
         for p in self.game.ranking():
             entry = self.board.add(self.mode[0], p.name, p.score, targets=p.targets, shots=p.shots,
                                    accuracy=p.accuracy, best_streak=p.best_streak)
@@ -158,7 +161,7 @@ class App:
             return
         if key == pygame.key.key_code(C.END_ROUND_KEY) and phase == "playing":
             self.set_paused(False)
-            self.game.end_round()             # straight to the results, scores saved as usual
+            self.game.end_round(early=True)   # straight to the results (saved only if LEADERBOARD_SAVE_ENDED)
         elif key == pygame.K_p and phase == "playing":
             self.set_paused(not self.paused)
         elif key == pygame.K_m:

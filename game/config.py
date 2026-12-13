@@ -80,6 +80,7 @@ EDGE_MARGIN = 40               # keeps blasters off the arena corners
 # their own for LEADERBOARD_DELAY seconds, then the leaderboard fades in and each player types
 # initials. L on the menu shows it.
 END_ROUND_KEY = "backspace"    # ends the round early and goes to the results (a pygame key name)
+LEADERBOARD_SAVE_ENDED = False # True = rounds ended early with END_ROUND_KEY are saved to the leaderboard too
 LEADERBOARD = True
 LEADERBOARD_SIZE = 10          # scores shown per mode (all of them are saved)
 LEADERBOARD_DELAY = 5.0        # seconds after a round before the leaderboard appears
