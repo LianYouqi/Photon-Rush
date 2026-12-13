@@ -17,7 +17,6 @@ BORDER = (70, 82, 110)
 TEXT = (230, 235, 245)
 DIM = (130, 140, 165)
 RED = (255, 90, 90)
-TUTORIAL_GREEN = (76, 200, 120)
 
 # Unit-sized outlines, pointing along +x so they can be rotated to face inward.
 SHAPES = {
@@ -521,18 +520,16 @@ class Renderer:
         title = self.text("LASER ARENA", 92, TEXT, center=(cx, top + 122))
         self.draw_title_laser(title.left + 10, title.right - 10, top + 180, colors)
 
-        # Menu cards: the game modes, then Tutorial (players 0: no blasters, does nothing yet).
-        # The chosen card is lit up in an accent colour and lifted slightly.
-        cards = list(C.MODES) + [("Tutorial", 0, "Learn how to aim, fire and score. Coming soon")]
-        tutorial = self._mode_index == len(C.MODES)
+        # Menu cards: one per game mode. The chosen card is lit up in an accent colour and lifted slightly.
+        cards = list(C.MODES)
         n = len(cards)
         w, h, gap = 320, 200, 32
         x = cx - (n * w + (n - 1) * gap) // 2
         for i, (name, players, blurb) in enumerate(cards):
             chosen = i == self._mode_index
             card = pygame.Rect(x, top + 228 - (6 if chosen else 0), w, h)
-            # Solo: P1's colour, Double: P2's, Tutorial: green
-            accent = colors[min(players, len(colors)) - 1] if players else TUTORIAL_GREEN
+            # Solo: P1's colour, Double: P2's
+            accent = colors[min(players, len(colors)) - 1]
             if chosen:   # soft glow behind the chosen card
                 glow = card.inflate(16, 16)
                 pygame.draw.rect(self.screen, lerp(BG, accent, 0.35), glow, border_radius=24)
@@ -548,10 +545,6 @@ class Renderer:
                 pygame.draw.line(self.screen, lighten(c, 0.6), (ix, card.top + 58), (ix, card.top + 30), 7)
                 draw_shape(self.screen, shape, c, (ix, card.top + 62), 18, facing=-90)
                 ix += span
-            if not players:   # Tutorial icon: a "?" in a ring
-                c = accent if chosen else lerp(accent, PANEL, 0.45)
-                pygame.draw.circle(self.screen, c, (card.centerx, card.top + 52), 24, 4)
-                self.text("?", 30, c, center=(card.centerx, card.top + 52))
             self.text(name.upper(), 38, TEXT if chosen else DIM, center=(card.centerx, card.top + 116))
             for k, line in enumerate(self.wrap(blurb, 18, w - 48)):
                 self.text(line, 18, DIM if chosen else lerp(DIM, PANEL, 0.4),
@@ -581,12 +574,8 @@ class Renderer:
         box.center = (cx, top + 560)
         pulse = 0.5 + 0.5 * math.sin(self.t * 3)
         pygame.draw.rect(self.screen, (32, 41, 64), box, border_radius=36)
-        if tutorial:   # nothing to start yet, so the box stays still and dim
-            pygame.draw.rect(self.screen, BORDER, box, 3, border_radius=36)
-            self.text("Tutorial coming soon", 32, DIM, center=box.center)
-        else:
-            pygame.draw.rect(self.screen, lerp(BORDER, TEXT, pulse), box, 3, border_radius=36)
-            self.text("Press ENTER to play", 32, TEXT, center=box.center)
+        pygame.draw.rect(self.screen, lerp(BORDER, TEXT, pulse), box, 3, border_radius=36)
+        self.text("Press ENTER to play", 32, TEXT, center=box.center)
         hint = "Left / Right to choose a mode" + ("      L  leaderboard" if self.board else "")
         self.text(hint, 16, DIM, center=(cx, box.bottom + 22))
 
