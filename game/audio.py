@@ -23,6 +23,8 @@ EVENT_SOUNDS = {
     "round_end": "round_end",
 }
 
+# A streak plays streak_<multiplier> (e.g. streak_3) and a milestone milestone_<score> (e.g.
+# milestone_10000), falling back to streak_up / milestone. Both lean toward the player's side.
 # A target hit plays target_<kind> (e.g. target_small_1..3) if that exists, otherwise target_pop.
 
 # ability name -> an extra sound for picking up that ability, played on top of "power_up"
@@ -60,18 +62,49 @@ class AudioManager:
             self._sounds[name] = sounds
         return self._sounds[name]
 
-    def play(self, name):
+    def play(self, name, pan=0.0):
+        """Play a sound (a random one of its variants). pan: -1 = left speaker, 0 = both, 1 = right."""
         if not self.enabled or self.muted:
             return
         sounds = self._variants(name)
         if sounds:
             sound = random.choice(sounds)
-            sound.set_volume(C.SFX_VOLUME)
-            sound.play()
+            boost = next((b for prefix, b in C.SOUND_BOOST.items() if name.startswith(prefix)), 1.0)
+            sound.set_volume(min(1.0, C.SFX_VOLUME * boost))
+            channel = sound.play()
+            if channel is not None and pan:
+                channel.set_volume(1 - max(0.0, pan), 1 + min(0.0, pan))
 
-    def handle(self, events):
-        """Play the sound for each game event (events are tuples starting with a name)."""
+    def _first(self, *names):
+        """The first of these sound names that has a file, or None."""
+        return next((n for n in names if self._variants(n)), None)
+
+    @staticmethod
+    def _pan(idx, players):
+        """Where player idx's sounds sit: spread from left to right in player order."""
+        if players < 2:
+            return 0.0
+        return (-1 + 2 * idx / (players - 1)) * max(0.0, min(1.0, C.SOUND_PAN))
+
+    def handle(self, events, players=1):
+        """Play the sound for each game event (events are tuples starting with a name).
+        players: how many are playing, so streak and milestone sounds can lean to their side."""
         for event in events:
+            if event[0] == "streak_up":
+                name = self._first(f"streak_{event[2]}", "streak_up")
+                if name:
+                    self.play(name, self._pan(event[1], players))
+                continue
+            if event[0] == "streak_lost":
+                name = self._first("streak_lost")
+                if name:
+                    self.play(name, self._pan(event[1], players))
+                continue
+            if event[0] == "milestone":
+                name = self._first(f"milestone_{event[2]}", "milestone")
+                if name:
+                    self.play(name, self._pan(event[1], players))
+                continue
             name = EVENT_SOUNDS.get(event[0])
             if event[0] == "target" and len(event) > 6 and self._variants(f"target_{event[6]}"):
                 name = f"target_{event[6]}"     # this target type has its own sounds

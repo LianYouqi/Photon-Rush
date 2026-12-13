@@ -305,7 +305,8 @@ class Game:
         self.beams: list[Beam] = []
         # ("shot", idx) / ("target", idx, x, y, points scored, color, kind) / ("streak_up", idx, multiplier)
         # / ("streak_lost", idx, multiplier it had) / ("ability", idx, name, x, y, color)
-        # / ("ability_end", idx, name) / ("round_start",) / ("round_end",), drained by the caller
+        # / ("ability_end", idx, name) / ("milestone", idx, score passed) / ("round_start",)
+        # / ("round_end",), drained by the caller
         self.events: list[tuple] = []
         self.phase = "ready"            # ready -> playing -> over
         self.time_left = float(round_seconds)
@@ -700,9 +701,18 @@ class Game:
             if target.ability:   # a power-up: gives an ability, counts toward the streak, scores its points
                 self._give_ability(winner, target.ability, target.duration)
                 self.events.append(("ability", winner.idx, target.ability, target.x, target.y, target.color))
-                winner.score += target.points * winner.multiplier
+                self._add_score(winner, target.points * winner.multiplier)
                 continue
             points = target.points * winner.multiplier
-            winner.score += points
             winner.targets += 1
             self.events.append(("target", winner.idx, target.x, target.y, points, target.color, target.kind))
+            self._add_score(winner, points)
+
+    def _add_score(self, p, points):
+        """Add points to p's score, with a ("milestone", idx, m) event for each SCORE_MILESTONES
+        value it passes."""
+        before = p.score
+        p.score += points
+        for m in sorted(C.SCORE_MILESTONES):
+            if before < m <= p.score:
+                self.events.append(("milestone", p.idx, m))

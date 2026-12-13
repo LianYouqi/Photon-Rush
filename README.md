@@ -110,7 +110,11 @@ Modes are listed in `MODES` in `game/config.py`.
   collapses into a line and a dot like an old screen switching off. Also hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
   and music are wired in and play automatically when their files are in `assets/`. Present so far:
   the laser shot (`sounds/shot.wav`, an original chiptune "pew"), the power-up sound (`sounds/power_up.ogg`), a glitchy glass crack when a ricochet target is hit
-  (`sounds/ricochet_crack.wav`), soft pops for target hits (3 random versions per target type:
+  (`sounds/ricochet_crack.wav`), rising jingles when a streak multiplier goes up (`sounds/streak_2.wav` to `streak_4.wav`), a
+  falling "womp womp" when it is lost (`sounds/streak_lost.wav`), and
+  little fanfares when a score passes 5,000, 10,000 and 20,000 (`SCORE_MILESTONES`,
+  `sounds/milestone_5000.wav` and so on), which lean toward the player's side in Double
+  (`SOUND_PAN`) and play louder than other sounds (`SOUND_BOOST`); soft pops for target hits (3 random versions per target type:
   `sounds/target_standard_1.wav` and so on; small is snappier, big is deeper), the menu music
   (`music/menu.mp3`), which loops on the start and results screens (after a round it starts
   15 s in, `RESULTS_MUSIC_START`), and the round music

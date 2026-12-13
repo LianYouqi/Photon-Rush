@@ -42,6 +42,7 @@ WALL_SPARK_GROWTH = 0.5        # how much wider lasers make bigger sparks: 0 = s
 STREAK = True                  # False = no multiplier, every target scores its plain points
 STREAK_STEP = 3                # hits in a row needed for each +1 to the multiplier
 STREAK_MAX = 4                 # the multiplier never goes above this
+SCORE_MILESTONES = [5000, 10000, 20000]   # a jingle and a popup when a player's score passes each
 
 # Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
 # also hits targets it only passes near. Each player has their own size.
@@ -83,6 +84,10 @@ LEADERBOARD_NAME_LEN = 3       # letters in a name (arcade-style initials)
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
 SFX_VOLUME = 0.8               # 0.0 - 1.0
 MUSIC_VOLUME = 0.5             # 0.0 - 1.0
+SOUND_BOOST = {"streak": 1.3, "milestone": 1.3}   # louder than SFX_VOLUME for sounds whose
+                               # names start with these (the result is capped at full volume)
+SOUND_PAN = 0.7                # streak / milestone sounds lean toward the player's side in Double
+                               # (0 = centred, 1 = fully left / right). Solo stays centred.
 RESULTS_MUSIC_START = 15.0     # the menu music starts this many seconds in on the results screen
 MUSIC_FADE_SECONDS = 1.5       # music fades out when a round starts and fades back in when it ends (0 = cut)
 

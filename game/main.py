@@ -235,7 +235,7 @@ class App:
             self._round_scored = False
         self.renderer.board = self.board_view()
         self.audio.update(game)
-        self.audio.handle(game.events)
+        self.audio.handle(game.events, len(game.players))
         self.effects.handle(game.events, game)
         self.effects.update(dt)
         game.events.clear()

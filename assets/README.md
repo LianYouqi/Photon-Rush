@@ -15,6 +15,9 @@ its built-in look), so you can add files one at a time.
 | `round_end` | the timer reaches zero |
 | `power_up` | an ability target is hit |
 | `ricochet_crack` | a ricochet target is hit (on top of `power_up`) |
+| `streak_2`, `streak_3`, `streak_4` | a player's streak multiplier goes up to x2 / x3 / x4 (fallback: `streak_up`) |
+| `streak_lost` | a player's streak multiplier is lost |
+| `milestone_5000`, `milestone_10000`, `milestone_20000` | a player's score passes that value (fallback: `milestone`) |
 
 Any sound can have several versions: name them `<name>_1`, `<name>_2`, and so on (no gaps
 in the numbers), and each time it plays one of them is picked at random.
