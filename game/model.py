@@ -125,6 +125,7 @@ class Beam:
     age: float = 0.0
     path: tuple = ()        # every corner from muzzle to end ((x0, y0) ... (x1, y1)); more than two
                             # points when the shot ricocheted. Empty = a straight line x0,y0 -> x1,y1.
+    shot: int = 0           # which of the shooter's shots this was (the renderer shades each one)
 
 
 @dataclass
@@ -702,7 +703,7 @@ class Game:
             hits, path = self._trace(p)
             (x0, y0), (x1, y1) = path[0], path[-1]
             self.beams.append(Beam(p.idx, p.beam_color, x0, y0, x1, y1, bool(hits), p.beam_width, p.pierce,
-                                   path=tuple(path)))
+                                   path=tuple(path), shot=p.shots))
             self.events.append(("shot", p.idx))
             if hits:
                 p.hit_shots += 1

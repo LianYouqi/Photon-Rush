@@ -81,6 +81,9 @@ LASER_BOUNCE_KEYS = True       # testing: 3 / 4 fewer / more bounces for P1, 7 /
 # or an (R, G, B) tuple with each value 0-255, e.g. (0, 255, 120) for green.
 # Only the beam and its aim guide change; the blaster and score card keep the player's color.
 LASER_COLORS = [None, None]    # P1, P2: each laser in its player's colour, so side-by-side aim guides are easy to tell apart
+# Every shot is a slightly different shade of that colour (a bit lighter, deeper or warmer),
+# so a burst of fire looks alive but P1 stays blue and P2 orange. 0 = every shot identical.
+LASER_TINT = 1.0
 
 # Blasters
 # Slide: True = each blaster moves side to side along its edge. False = it stays at a fixed
