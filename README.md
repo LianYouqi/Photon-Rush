@@ -109,6 +109,8 @@ Modes are listed in `MODES` in `game/config.py`.
   first target on the line.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
+- **Arena border:** a neon frame flowing from P1's blue on the left through violet and pink to
+  P2's orange on the right, with a softly breathing glow and bright corners (`ARENA_BORDER_GLOW`).
 - **In-arena score:** during a round each player's score floats in big numbers straight above
   their own blaster, near the top of the arena, so you never have to look down at the score
   strip. It sits behind the targets, lights up and counts up when it grows with a "+N" beside

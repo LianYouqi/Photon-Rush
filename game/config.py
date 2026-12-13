@@ -116,6 +116,10 @@ SOUND_PAN = 0.7                # streak / milestone sounds lean toward the playe
 RESULTS_MUSIC_START = 15.0     # the menu music starts this many seconds in on the results screen
 MUSIC_FADE_SECONDS = 1.5       # music fades out when a round starts and fades back in when it ends (0 = cut)
 
+# Arena border: a neon frame flowing from P1's colour (left) through violet and pink to P2's
+# (right), with a soft glow that slowly breathes. False = a plain grey line.
+ARENA_BORDER_GLOW = True
+
 # Visual feedback
 EFFECTS = True                 # particles, popups, screen shake, flashes
 SHAKE_SHOT = 10                # screen shake strength (px) when firing

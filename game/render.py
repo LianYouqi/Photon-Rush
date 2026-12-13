@@ -77,6 +77,7 @@ class Renderer:
         self.t = 0.0
         self._notice, self._notice_until = "", 0.0
         self.board = None   # leaderboard to show, set by App each frame (see App.board_view)
+        self._border, self._border_key = None, None   # the arena's neon frame, built once per size
 
     def notify(self, message, seconds=2.5):
         """Show a short message at the top of the arena (e.g. after reloading settings)."""
@@ -153,7 +154,7 @@ class Renderer:
         for i in range(1, rows):
             y = ay + i * ah // rows
             pygame.draw.line(self.screen, GRID, (ax, y), (ax + aw, y))
-        pygame.draw.rect(self.screen, BORDER, arena, 3)
+        self.draw_arena_border(arena)
 
         for p in game.players:
             if C.SLIDE:      # no track to draw when blasters stay put
@@ -172,6 +173,68 @@ class Renderer:
             self.draw_blaster(p)
         if self._effects:
             self._effects.draw(self)
+
+    BORDER_PAD = 16   # how far the border's glow reaches past the arena's edge
+    BORDER_MIDDLE = ((130, 95, 255), (235, 75, 175))   # violet and pink between P1's and P2's colours
+
+    def draw_arena_border(self, arena):
+        """A neon frame: P1's colour on the left flowing through violet and pink into P2's on the
+        right, with a soft glow that slowly breathes and bright corner accents."""
+        if not C.ARENA_BORDER_GLOW:
+            pygame.draw.rect(self.screen, BORDER, arena, 3)
+            return
+        colors = (C.PLAYERS[0][1], C.PLAYERS[-1][1])
+        key = (arena.size, colors)
+        if self._border_key != key:
+            self._border, self._border_key = self._build_border(arena.size, colors), key
+        glow, line = self._border
+        alpha = int(255 * (0.7 + 0.3 * math.sin(self.t * 1.6)))     # the glow slowly breathes
+        ox, oy = arena.x - self.BORDER_PAD, arena.y - self.BORDER_PAD
+        for (strip, (x, y)), (crisp, _) in zip(glow, line):
+            strip.set_alpha(alpha)
+            self.screen.blit(strip, (ox + x, oy + y))
+            self.screen.blit(crisp, (ox + x, oy + y))
+
+    def _build_border(self, size, colors):
+        """The frame's two layers, a wide soft glow and the crisp line with its corners, each cut
+        into four strips (top, bottom, left, right) so the empty middle is never drawn."""
+        w, h = size
+        pad = self.BORDER_PAD
+        left, right = colors
+        glow = pygame.Surface((w + 2 * pad, h + 2 * pad), pygame.SRCALPHA)
+        line = glow.copy()
+        # The line sits 2 px inside the arena, so it shows in full even at the window's edge.
+        x0, y0, x1, y1 = pad + 2, pad + 2, pad + w - 3, pad + h - 3
+        stops = (left, *self.BORDER_MIDDLE, right)       # blue -> violet -> pink -> orange
+
+        def at(x):
+            """The frame's colour at x: through the stops, so the middle never goes grey."""
+            t = min(1.0, max(0.0, (x - x0) / max(1, x1 - x0))) * (len(stops) - 1)
+            i = min(int(t), len(stops) - 2)
+            return lerp(stops[i], stops[i + 1], t - i)
+
+        def frame(surf, width, alpha, lift=0.0):
+            step = 12
+            for x in range(x0, x1, step):              # top and bottom: a gradient, piece by piece
+                c = (*lighten(at(x + step / 2), lift), alpha)
+                for y in (y0, y1):
+                    pygame.draw.line(surf, c, (x, y), (min(x + step, x1), y), width)
+            for x, c in ((x0, left), (x1, right)):      # the sides: each player's own colour
+                pygame.draw.line(surf, (*lighten(c, lift), alpha), (x, y0), (x, y1), width)
+
+        for width, alpha in ((26, 24), (16, 50), (9, 100)):  # widest and faintest first
+            frame(glow, width, alpha)
+        frame(line, 3, 255, 0.15)
+        arm = 34                                          # bright L-shaped corner accents
+        for cx, cy, dx, dy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
+            c = (*lighten(at(cx), 0.55), 255)
+            pygame.draw.line(line, c, (cx, cy), (cx + dx * arm, cy), 5)
+            pygame.draw.line(line, c, (cx, cy), (cx, cy + dy * arm), 5)
+        band, (W, H) = 2 * pad + 4, glow.get_size()      # everything drawn lies within this of the edge
+        strips = [pygame.Rect(0, 0, W, band), pygame.Rect(0, H - band, W, band),
+                  pygame.Rect(0, band, band, H - 2 * band), pygame.Rect(W - band, band, band, H - 2 * band)]
+        cut = lambda surf: [(surf.subsurface(s).copy(), s.topleft) for s in strips]
+        return cut(glow), cut(line)
 
     def draw_hud(self, game):
         """Each player's score, big, in a column above their own blaster (see hud.py). It is
