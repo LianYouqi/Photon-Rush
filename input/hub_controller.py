@@ -354,6 +354,18 @@ class HubController(Controller):
     def connected(self):
         return self.link.connected
 
+    def status(self):
+        """How this blaster's link is doing, for the screen: (state, words), where state is "ok",
+        "waiting" (not connected yet) or "lost" (it was working, now it is not)."""
+        latest = getattr(self.link, "latest", None)
+        if not getattr(self.link, "connected", False):
+            return ("waiting", f"looking for hub '{self.name}'") if latest is None else ("lost", "reconnecting")
+        if latest is None:
+            return "waiting", "starting"
+        if time.perf_counter() - latest[1] > STALE_SECONDS:
+            return "lost", "no signal"
+        return "ok", "connected"
+
     def poll(self, dt: float) -> ControllerState:
         latest = self.link.latest
         if latest is None:

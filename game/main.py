@@ -244,9 +244,19 @@ class App:
         self.paused = paused
         self.audio.set_paused(paused)
 
+    def input_status(self):
+        """Per player: None for the keyboard, or (state, words) for a blaster's link (see
+        HubController.status), so the screen can say when a blaster is not connected."""
+        out = []
+        for i in range(len(self.game.players)):
+            c = self.controllers.get(i)
+            out.append(c.status() if hasattr(c, "status") else None)
+        return out
+
     def frame(self, dt):
         """Advance the game by dt seconds and draw it (the caller flips the display)."""
         game = self.game
+        self.renderer.inputs = self.input_status()
         if self.paused:
             if game.phase != "playing":      # the round ended some other way: never stay paused
                 self.set_paused(False)

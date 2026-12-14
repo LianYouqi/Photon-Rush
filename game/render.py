@@ -79,6 +79,7 @@ class Renderer:
         self.t = 0.0
         self._notice, self._notice_until = "", 0.0
         self.board = None   # leaderboard to show, set by App each frame (see App.board_view)
+        self.inputs = None  # per player: None (keyboard) or a blaster's (state, words); set by App
         self._border, self._border_key = None, None   # the arena's neon frame, built once per size
         self._hot_border = None                       # its white-hot version for the final rush
         self._counts = {}                             # countdown numbers, reused: (text, size, colour)
@@ -275,6 +276,9 @@ class Renderer:
             self.draw_beam(b)
         for p in game.players:
             self.draw_blaster(p, game)
+        if game.phase == "playing":
+            for p in game.players:
+                self.draw_link_warning(p)
         if self._effects:
             self._effects.draw(self)
 
@@ -804,6 +808,30 @@ class Renderer:
             self.add_glow(lighten(p.beam_color, 0.3), end, 34, flash)
             pygame.draw.circle(self.screen, (255, 255, 255), (int(end[0]), int(end[1])), max(3, int(9 * flash)))
 
+    LINK_COLORS = {"ok": (80, 210, 120), "waiting": (255, 196, 0), "lost": RED}
+
+    def link_state(self, p):
+        """(state, words) of player p's blaster link, or None when p uses the keyboard."""
+        return self.inputs[p.idx] if self.inputs and p.idx < len(self.inputs) else None
+
+    def draw_link_warning(self, p):
+        """Over a blaster whose link is down: a blinking "BLASTER: reconnecting" (or "no signal",
+        ...), so nobody wonders why it stopped responding."""
+        st = self.link_state(p)
+        if not st or st[0] == "ok":
+            return
+        x, y = self.to_screen(*p.pos)
+        words = f"BLASTER: {st[1]}"
+        w, h = self.font(20).size(words)
+        pill = pygame.Rect(0, 0, w + 34, h + 12)
+        pill.midbottom = (min(C.WINDOW_W - pill.width // 2 - 8, max(pill.width // 2 + 8, x)), y - 72)
+        color = self.LINK_COLORS.get(st[0], RED)
+        on = int(self.t * 3) % 2 == 0
+        pygame.draw.rect(self.screen, PANEL, pill, border_radius=pill.height // 2)
+        pygame.draw.rect(self.screen, color if on else lerp(PANEL, color, 0.4), pill, 2, border_radius=pill.height // 2)
+        pygame.draw.circle(self.screen, color, (pill.x + 16, pill.centery), 5)
+        self.text(words, 20, TEXT, midleft=(pill.x + 26, pill.centery))
+
     def _draw_gauges(self, p, game, center, cool):
         """Arcs over the blaster, facing into the arena. The inner one is the charge: full when it
         can fire, empty right after a shot, refilling over FIRE_COOLDOWN (with a glint when it is
@@ -874,6 +902,11 @@ class Renderer:
                 self.text(f"{math.ceil(left)}s", 14, TEXT, midleft=(tag.x + 21, tag.centery))
                 x = tag.right + 5
             self.text(f"{p.score:,}", 34, p.color, midright=(card.right - 18, card.centery))
+            st = self.link_state(p)
+            if st:       # the blaster's link: green connected, yellow waiting, red lost (blinking)
+                color = self.LINK_COLORS.get(st[0], RED)
+                if st[0] == "ok" or int(self.t * 3) % 2 == 0:
+                    pygame.draw.circle(self.screen, color, (card.right - 10, card.top + 10), 4)
 
     # ---- overlays ------------------------------------------------------
     def _dim_arena(self):
@@ -945,6 +978,17 @@ class Renderer:
         # Controls for the chosen mode, one line
         hints = "      ".join(f"{p.name}  {KEYMAPS[p.idx].describe(C.SLIDE)}" for p in game.players)
         self.text(hints, 18, DIM, center=(cx, top + 462))
+        links = [(p, self.link_state(p)) for p in game.players if self.link_state(p)]
+        if links:    # physical blasters: is each one connected yet?
+            parts = [(p, st, f"{p.name} blaster: {st[1]}") for p, st in links]
+            gap = 40
+            total = sum(self.font(18).size(s)[0] + 18 for *_, s in parts) + gap * (len(parts) - 1)
+            x = cx - total // 2
+            for p, st, s in parts:
+                color = self.LINK_COLORS.get(st[0], RED)
+                pygame.draw.circle(self.screen, color, (x + 6, top + 492), 5)
+                rect = self.text(s, 18, TEXT if st[0] == "ok" else color, midleft=(x + 18, top + 492))
+                x = rect.right + gap
 
         # The ENTER box: a steady box whose border breathes, so it reads as "the next step"
         box = pygame.Rect(0, 0, 440, 72)
