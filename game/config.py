@@ -114,8 +114,10 @@ LEADERBOARD_NAME_LEN = 3       # letters in a name (arcade-style initials)
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
 SFX_VOLUME = 0.8               # 0.0 - 1.0
 MUSIC_VOLUME = 0.5             # 0.0 - 1.0
-SOUND_BOOST = {"streak": 1.3, "milestone": 1.3}   # louder than SFX_VOLUME for sounds whose
-                               # names start with these (the result is capped at full volume)
+# Per-sound volume: SFX_VOLUME is multiplied by these for sounds whose names start with them
+# (above 1 = louder, below 1 = quieter; the result is capped at full volume, 1.0).
+# Target pops are raised and the shot lowered, so a hit is not hidden by the shot fired with it.
+SOUND_BOOST = {"streak": 1.3, "milestone": 1.3, "target": 1.25, "shot": 0.6}
 SOUND_PAN = 0.7                # streak / milestone sounds lean toward the player's side in Double
                                # (0 = centred, 1 = fully left / right). Solo stays centred.
 RESULTS_MUSIC_START = 15.0     # the menu music starts this many seconds in on the results screen
