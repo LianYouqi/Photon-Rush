@@ -64,7 +64,7 @@ LASER_WIDTHS = [40, 40]        # starting width for P1, P2
 LASER_WIDTH_MIN = 2
 LASER_WIDTH_MAX = 100
 LASER_WIDTH_STEP = 4           # change per key press
-LASER_SIZE_KEYS = True         # testing: 1 / 2 shrink / grow P1's laser, 9 / 0 shrink / grow P2's
+LASER_SIZE_KEYS = True         # admin (ADMIN_KEY first): 1 / 2 shrink / grow P1's laser, 9 / 0 shrink / grow P2's
 
 # Piercing: a piercing laser goes through targets to the wall and pops EVERY target
 # its beam touches (wider beam = more targets). Off: it stops at the first target.
@@ -75,7 +75,7 @@ LASER_PIERCE = [True, True]    # P1, P2
 # without the ricochet power-up. Picking up ricochet adds RICOCHET_BOUNCES on top (they stack).
 LASER_BOUNCES = [0, 0]         # P1, P2
 LASER_BOUNCES_MAX = 50
-LASER_BOUNCE_KEYS = True       # testing: 3 / 4 fewer / more bounces for P1, 7 / 8 for P2
+LASER_BOUNCE_KEYS = True       # admin (ADMIN_KEY first): 3 / 4 fewer / more bounces for P1, 7 / 8 for P2
 
 # Laser color per player: None = the player's own color (blue for P1, orange for P2),
 # or an (R, G, B) tuple with each value 0-255, e.g. (0, 255, 120) for green.
@@ -101,6 +101,10 @@ EDGE_MARGIN = 40               # keeps blasters off the arena corners
 # initials. L on the menu shows it.
 END_ROUND_KEY = "backspace"    # ends the round early and goes to the results (a pygame key name)
 LEADERBOARD_SAVE_ENDED = False # True = rounds ended early with END_ROUND_KEY are saved to the leaderboard too
+RESTART_KEY = "r"              # during a round: start it again from the beginning right away (not saved)
+# Admin controls: the laser size and bounce keys (LASER_SIZE_KEYS / LASER_BOUNCE_KEYS) do
+# nothing, and are not shown on the menu, until ADMIN_KEY is pressed. Press it again to lock them.
+ADMIN_KEY = "v"
 LEADERBOARD = True
 LEADERBOARD_SIZE = 10          # scores shown per mode (all of them are saved)
 LEADERBOARD_DELAY = 5.0        # seconds after a round before the leaderboard appears

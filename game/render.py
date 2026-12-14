@@ -5,7 +5,7 @@ import random
 
 import pygame
 
-from input.controller import BOUNCE_KEYS, KEYMAPS, LASER_KEYS
+from input.controller import KEYMAPS
 
 from . import config as C
 from . import hud
@@ -70,6 +70,7 @@ class Renderer:
         self.display = screen
         self.screen = pygame.Surface(screen.get_size())
         self._effects = None
+        self.admin = False       # App sets this: show the admin keys and the ADMIN tag
         self._mode_index = 0
         self.fonts = {}
         # Covers the arena plus the blasters that stick out past its edges.
@@ -125,7 +126,11 @@ class Renderer:
 
     def draw_header(self, game):
         self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
-        self.text("P pause   Backspace end round   F5 reload   M mute   F11 fullscreen   Esc quit", 16, DIM, midright=(C.WINDOW_W - 20, 35))
+        # Two short lines, so they never reach the timer in the middle on a narrow window
+        self.text("P pause   R restart   Backspace end round", 15, DIM, midright=(C.WINDOW_W - 20, 24))
+        self.text("F5 reload   M mute   F11 fullscreen   Esc quit", 15, DIM, midright=(C.WINDOW_W - 20, 46))
+        if self.admin:
+            self.text("ADMIN", 18, (255, 196, 0), midright=(C.WINDOW_W // 2 - 115, 35))   # left of the timer
         secs = int(math.ceil(game.time_left))
         color = TEXT
         if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:
@@ -690,12 +695,6 @@ class Renderer:
         # Controls for the chosen mode, one line
         hints = "      ".join(f"{p.name}  {KEYMAPS[p.idx].describe(C.SLIDE)}" for p in game.players)
         self.text(hints, 18, DIM, center=(cx, top + 462))
-        if C.LASER_SIZE_KEYS:
-            keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, LASER_KEYS))
-            self.text(f"Laser size (shrink / grow)   {keys}", 16, lerp(DIM, BG, 0.3), center=(cx, top + 488))
-        if C.LASER_BOUNCE_KEYS:
-            keys = "   ".join(f"{p.name}: {k[2]}" for p, k in zip(game.players, BOUNCE_KEYS))
-            self.text(f"Laser bounces (fewer / more)   {keys}", 16, lerp(DIM, BG, 0.3), center=(cx, top + 508))
 
         # The ENTER box: a steady box whose border breathes, so it reads as "the next step"
         box = pygame.Rect(0, 0, 440, 72)

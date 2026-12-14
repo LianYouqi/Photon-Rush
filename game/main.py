@@ -56,6 +56,7 @@ class App:
         self.controllers = {}
         self.links = {}          # hub name -> HubLink, shared by the players on that hub
         self.paused = False      # P during a round: everything stops until P is pressed again
+        self.admin = False       # ADMIN_KEY unlocks the laser size and bounce keys
         # Leaderboard: after a round, players who made the list type initials one at a time.
         self.board = Leaderboard() if C.LEADERBOARD else None
         self.board_open = False  # menu: L shows the leaderboard of the chosen mode
@@ -152,7 +153,13 @@ class App:
         if self.naming and phase == "over":
             self._type_initials(key, text)
             return
-        if key == pygame.key.key_code(C.END_ROUND_KEY) and phase == "playing":
+        if key == pygame.key.key_code(C.ADMIN_KEY):
+            self.admin = not self.admin
+            self.renderer.admin = self.admin
+            self.renderer.notify("Admin controls unlocked" if self.admin else "Admin controls locked", 2.0)
+        elif key == pygame.key.key_code(C.RESTART_KEY) and phase == "playing":
+            self.restart_round()
+        elif key == pygame.key.key_code(C.END_ROUND_KEY) and phase == "playing":
             self.set_paused(False)
             self.game.end_round(early=True)   # straight to the results (saved only if LEADERBOARD_SAVE_ENDED)
         elif key == pygame.K_p and phase == "playing":
@@ -174,12 +181,20 @@ class App:
             self.change_mode(+1)
         elif key == pygame.K_TAB and phase == "over":
             self.game = self._new_game()       # back to the menu, same mode selected
-        else:
+        elif self.admin:
             self._testing_keys(key)
 
+    def restart_round(self):
+        """RESTART_KEY: throw the current round away (nothing is saved) and start it again.
+        Laser sizes and bounces set with the admin keys are kept."""
+        self.set_paused(False)
+        self.effects = Effects()
+        self.game.start()
+        self.renderer.notify("Round restarted", 1.5)
+
     def _testing_keys(self, key):
-        """Each player's own testing keys change only that player's laser: its size
-        (LASER_SIZE_KEYS) and its wall bounces (LASER_BOUNCE_KEYS)."""
+        """Admin keys (only after ADMIN_KEY): each player's own keys change only that
+        player's laser: its size (LASER_SIZE_KEYS) and its wall bounces (LASER_BOUNCE_KEYS)."""
         for p in self.game.players:
             if C.LASER_SIZE_KEYS and p.idx < len(LASER_KEYS):
                 shrink, grow, _label = LASER_KEYS[p.idx]
