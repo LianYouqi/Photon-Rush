@@ -2,13 +2,14 @@
 
 One- or two-player laser game. Each player has a physical blaster (turn to aim, press to fire); both blasters plug into one LEGO SPIKE Prime hub running Pybricks. A PC reads the hub and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
-Right now the game runs with one shooter and keyboard controls, so it can be built and tested without the hardware. The keyboard is a stand-in: each blaster's real inputs will replace it later (see "Replacing the keyboard with the blasters").
+The keyboard stands in for the blasters, so the game can be played and tested without the hardware. `--input hub` switches to the physical blasters (see "Connecting the physical blasters").
 
 ## Run the game
 
 ```powershell
 .\.venv\Scripts\python.exe -m game                          # starts on the menu with Solo selected
 .\.venv\Scripts\python.exe -m game --players 2 --time 30    # starts on Double (2 players), 30 s round
+.\.venv\Scripts\python.exe -m game --input hub              # play with the physical blasters
 ```
 
 Use the `.venv` Python (3.14), which has the dependencies installed. Run it as a
@@ -30,7 +31,7 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | 3 / 4 (P1), 7 / 8 (P2) | admin only: fewer / more wall bounces for that player's laser on every shot; stacks with the ricochet power-up (`LASER_BOUNCE_KEYS`, starting values `LASER_BOUNCES`) |
 | Backspace | end the round now and go to the results (also works while paused; `END_ROUND_KEY`). These scores are not saved to the leaderboard unless `LEADERBOARD_SAVE_ENDED = True` |
 | L | menu: show / hide the leaderboard |
-| A-Z, 0-9, Backspace, Enter | after a high score: type your initials |
+| A-Z, 0-9, Backspace, Enter | after a round: type your initials for the leaderboard |
 | M | mute |
 | F5 | reload target settings from `game/config.py` |
 | F11 | fullscreen |
@@ -40,8 +41,8 @@ Player 1 (bottom, left): **A / D** aim, **S** fire.
 Player 2 (bottom, right): **J / L** aim, **K** fire.
 
 The slide (moving side to side) is switched off: `SLIDE = False` in `game/config.py`. Each
-blaster stays at a fixed spot and only turns and fires, and the calibration tool skips the
-slide step. **Q / E** and **U / O** also aim. With `SLIDE = True`, A / D and J / L slide instead.
+blaster stays at a fixed spot and only turns and fires (the physical blasters have no slide).
+**Q / E** and **U / O** also aim. With `SLIDE = True` (keyboard only), A / D and J / L slide instead.
 
 ## What the game does
 
@@ -58,13 +59,14 @@ Modes are listed in `MODES` in `game/config.py`.
   color and how often each appears. Add a line to add a type.
 - **Ability targets (power-ups):** every few seconds (`ABILITY_SPAWN_EVERY`) a hexagon appears
   along the top of the arena and bounces around. Hitting it gives you its ability for a few
-  seconds, shown on your score card with the time left:
+  seconds, shown on your score card with the time left and as an arc over your blaster that
+  drains as it runs out:
   - **grow** (purple, a beam with outward arrows): your laser is wider for 8 s. It moves
     steadily.
-  - **ricochet** (cyan): your laser bounces off all four walls, the bottom one included (up to
-    `RICOCHET_BOUNCES` times, 30), for 10 s, so you can bank shots off any wall; the aim guide
-    shows the bounced path. This one glitches, teleporting 80 px in a
-    random direction every fraction of a second.
+  - **ricochet** (cyan): for 10 s each shot bounces off the walls up to 3 extra times
+    (`RICOCHET_BOUNCES`, on top of the player's own `LASER_BOUNCES`), off all four walls, the
+    bottom one included, so you can bank shots; the aim guide shows the bounced path. This one
+    glitches, teleporting 80 px in a random direction every fraction of a second.
 
   Tune them in `ABILITY_TYPES` in `game/config.py` (F5 reloads them).
 - **Leaderboard:** every player's result of every round is saved in `leaderboard.json`
@@ -98,21 +100,22 @@ Modes are listed in `MODES` in `game/config.py`.
   below, each card centred under its player's blaster.
 - **Solo (default):** one shooter and seven targets. The game-over screen shows
   points, targets hit, shots and accuracy.
-- **Two players (`--players 2`):** both blasters on the bottom edge, side by side and
+- **Double (`--players 2`):** both blasters on the bottom edge, side by side and
   equally spaced (one third and two thirds across). Each laser and aim guide is drawn in
   its player's colour so they are easy to tell apart. Ten targets are on screen instead of seven. Players can't hurt each
   other, and lasers pass through the other blaster. If two lasers hit the same target
   in the same frame, one player is picked at random. The results screen ranks both
-  players; a tie on points goes to whoever needed fewer shots. Built and tested on
-  the keyboard, off by default until the second blaster exists.
-- **Aim limit and reachable targets:** blasters turn up to 80 degrees either side
+  players; a tie on points goes to whoever needed fewer shots.
+- **Aim limit and reachable targets:** blasters turn up to 87.5 degrees either side
   (`AIM_LIMIT`). Targets only appear and move where every player can aim at them, so a
   target low on the far side can never be out of reach.
 - **Laser shades:** every shot is a different bright shade of the player's colour (warmer or
   cooler, vivid or pastel), so P1 always fires blue and P2 orange but rapid fire looks alive
   (`LASER_TINT`, 0 = every shot the same).
-- **Lasers:** instant straight-line shots with a fire cooldown. They hit the
-  first target on the line.
+- **Lasers:** instant straight-line shots, 40 px wide (`LASER_WIDTHS`; the drawn beam is also
+  the hitbox), with a 0.35 s fire cooldown (`FIRE_COOLDOWN`). They pierce: a shot goes on to
+  the wall and pops every target on its line (`LASER_PIERCE`; `False` stops at the first
+  target). A shot that pops several targets counts as one hit for accuracy and the streak.
 - **Aim guide:** a dashed line from the muzzle to where the shot would land; the
   end ring turns white when it would hit.
 - **Arena border:** a neon frame flowing from P1's blue on the left through violet and pink to
@@ -125,7 +128,7 @@ Modes are listed in `MODES` in `game/config.py`.
 - **Feedback:** a hit target is zapped out of existence over 1 s (`POP_SECONDS`): it flashes
   white, crackles with electric arcs and glitches (colour split, torn slices, flicker), then
   collapses into a line and a dot like an old screen switching off. Also hit bursts in the target's color, "+points" popups, screen shake and flashes. Sounds
-  and music are wired in and play automatically when their files are in `assets/`. Present so far:
+  and music play automatically when their files are in `assets/`, and all of them are there:
   the laser shot (`sounds/shot.wav`, an original chiptune "pew"), the power-up sound (`sounds/power_up.ogg`), a glitchy glass crack when a ricochet target is hit
   (`sounds/ricochet_crack.wav`), rising jingles when a streak multiplier goes up (`sounds/streak_2.wav` to `streak_4.wav`), a
   falling "womp womp" when it is lost (`sounds/streak_lost.wav`), and
@@ -168,33 +171,37 @@ Modes are listed in `MODES` in `game/config.py`.
 
 ## Settings
 
-Everything tunable is in [`game/config.py`](game/config.py): round length,
-fire cooldown, beam duration, aim limit, target count, target types and difficulty ramp,
-the solo shooter's edge (`SOLO_EDGE`), aim guide, volumes and effects.
+Everything tunable is in [`game/config.py`](game/config.py): round length (2 minutes,
+`ROUND_SECONDS`), fire cooldown, laser width, piercing and bounces, beam duration, aim limit,
+target count, target types, power-ups, difficulty ramp and final rush, streaks, the
+leaderboard, the solo shooter's edge (`SOLO_EDGE`), aim guide, volumes, effects, the visual
+feedback switches, and the hub and aim smoothing settings. F5 reloads the target, power-up,
+ramp and final rush settings while the game runs (`RELOADABLE` in `game/main.py`).
 
 ## Layout
 
 | Folder | Purpose |
 |---|---|
-| `game/` | `model.py` rules (no drawing), `render.py`, `audio.py`, `effects.py`, `assets.py`, `config.py`, `main.py` |
-| `input/` | `Controller` interface and the keyboard controller; hub controllers will go here |
-| `hub/` | Pybricks programs that run on the hubs (currently the latency-test program) |
-| `tools/` | Latency test and calibration utilities |
+| `game/` | `model.py` rules (no drawing), `render.py`, `audio.py`, `effects.py`, `hud.py` (where each in-arena score goes), `leaderboard.py`, `assets.py`, `config.py`, `main.py` |
+| `input/` | `controller.py` (the `Controller` interface and the keyboard) and `hub_controller.py` (the physical blasters) |
+| `hub/` | Pybricks programs that run on the hub: `blaster_hub.py` (the game's), `latency_probe.py` (for the latency tool) and `latency_hub.py` (the old broadcast test) |
+| `tools/` | Calibration and live monitor (`calibrate_blaster.py`); latency tools (`blaster_latency.py`, and `latency_test.py` from the broadcast test) |
 | `assets/` | Sound effects, music, fonts, images (file names listed in `assets/README.md`; credits in `assets/CREDITS.md`) |
-| `docs/` | Proposal, notes, latency results |
+| `docs/` | Notes and documents (empty so far) |
 
 ## How the pieces fit
 
 Each frame, `game/main.py` asks every controller for a `ControllerState`
-(`slide` 0-1 along the track, `aim` in degrees, `fire`), passes them to
-`Game.update()` in `model.py`, then draws with `render.py`. The simulation emits
-events (shot, target, round start/end) that `audio.py` and
+(`slide` 0-1 along the track, unused while the slide is off; `aim` in degrees; `fire`),
+passes them to `Game.update()` in `model.py`, then draws with `render.py`. The simulation
+emits events (shots, hits, streaks, milestones, power-ups, round start and end) that `audio.py` and
 `effects.py` react to, so the rules contain no sound or drawing code.
 
 ## How the blasters plug in
 
 The game only ever sees `ControllerState`, so physical blasters are just another
-controller; `model.py`, `render.py`, `audio.py` and `effects.py` are untouched.
+controller; `model.py`, `audio.py` and `effects.py` don't know about them. The only extra is
+each blaster's link status, which `main.py` passes to `render.py` for the link dots and warnings.
 
 - `input/hub_controller.py`: `HubLink` keeps the hub connected in a background
   thread (so the game loop never waits on Bluetooth) and remembers its latest
@@ -260,16 +267,15 @@ keeps trying to reconnect. If one blaster is unplugged, the hub reports it as no
 and not pressed, so the other can be tested on its own. Players without an entry in
 `HUB_BLASTERS` use the keyboard.
 
-The connection itself has been verified with a real hub (it connects, the program
-downloads and starts, and readings stream in). The two-blaster program
-(one hub, ports A/E and B/F) has only been tested against a simulated hub so far. Still unmeasured: the update rate and
-delay while the blaster is moving. Watch the readings per second in the monitor while
-turning (an idle blaster only sends a 5/s heartbeat); if it stays well under ~50,
-aiming will feel laggy and USB is worth trying.
+The game has been played on the real hub with this program; the aim smoothing and the
+latency tool came out of that. To check a setup, watch the readings per second in the
+monitor while turning (an idle blaster only sends a 5/s heartbeat) or run
+`tools/blaster_latency.py`. If readings stay well under ~50/s, aiming will feel laggy and
+USB is worth trying.
 
 ## Stack
 
-- Hubs: Pybricks firmware (MicroPython)
+- Hub: Pybricks firmware (MicroPython)
 - PC: Python 3.14 (venv), pygame-ce, bleak, pyserial, pybricksdev
 - Transport: a normal Bluetooth connection to the hub (pybricksdev), which streams
   readings and can later carry feedback back to the hub. The Pybricks BLE broadcast
@@ -279,38 +285,34 @@ aiming will feel laggy and USB is worth trying.
 ## Milestones
 
 Done:
-- [x] Game: arena, solo target practice, multiplayer target race, timer and scoring (playable on the keyboard)
-- [x] Feedback: aim guide, visual effects, audio system, shot sound and menu music
-- [x] Blaster input: Bluetooth connection, calibration tool and live monitor; a real hub streams readings
+- [x] Game: arena, Solo and Double target races, timer and scoring (playable on the keyboard)
+- [x] Scoring: target types, streak multiplier, power-ups, difficulty ramp, final rush and leaderboard
+- [x] Feedback: aim guide, sounds and music, effects, in-arena score and the visual feedback above
+- [x] Blasters: both on one hub over Bluetooth, calibration tool, live monitor, latency tool and
+  aim smoothing; played on the real hub
+- [x] Final polish: admin controls, restart key and the visual feedback pass
 
-Next:
-- [ ] Calibrate and play with the physical blaster; measure delay while it moves
-- [ ] Finish the blaster and track; add the remaining sound files
-
-Later:
-- [ ] Build the second blaster and integrate both (test two Bluetooth connections at once)
-- [ ] Final polish
+What could come next is under "Future ideas".
 
 ## Future ideas
 
 Gameplay
 - Extra game modes (team play, survival, timed challenges)
-- In-game abilities that change the laser: wide beam, piercing, rapid fire, shield
-  (a proposal extension)
-- Power-ups that drop into the arena, and a combo or streak multiplier
+- More power-ups such as rapid fire or a shield (grow and ricochet are in, and lasers
+  already pierce)
 - Blast radius around the impact point (considered and set aside for now)
-- Difficulty levels for target mode, a 3-2-1 countdown and a high-score table
+- Difficulty levels (easy / normal / hard)
 
 Blaster and hardware
 - Two-way communication so the game can flash hub lights, beep or buzz a motor on a hit
 - USB connection if Bluetooth turns out to be too slow
-- On-screen warning and battery indicator when a hub disconnects or runs low
+- A battery indicator for the hub (the on-screen link warning is in)
 - Home the blaster automatically on startup instead of requiring a home pose
 - One press, one shot (instead of repeat-fire while held) as a calibration option
 
 Display
 - Table or projector mode with each player's score and text facing their own edge
-- Title screen and logo, custom font
+- A logo and a custom font (`assets/fonts/` and `assets/images/` are reserved for them)
 
 Project
 - Automated tests in a `tests/` folder (the checks so far were run ad hoc)
