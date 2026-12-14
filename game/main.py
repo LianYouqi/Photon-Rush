@@ -22,7 +22,7 @@ from .render import Renderer
 
 # The settings F5 re-reads from config.py while the game runs.
 RELOADABLE = ("TARGET_TYPES", "TARGET_RAMP", "TARGET_RAMP_SIZE", "TARGET_RAMP_SPEED", "TARGET_MIN_RADIUS",
-              "ABILITY_TYPES")
+              "ABILITY_TYPES", "FINAL_RUSH_SECONDS", "FINAL_RUSH_TYPES", "FINAL_RUSH_SPEED")
 
 
 def build_controller(i, source, links=None):
@@ -204,6 +204,12 @@ class App:
             min_r = fresh["TARGET_MIN_RADIUS"]
             if not isinstance(min_r, (int, float)) or isinstance(min_r, bool) or min_r <= 0:
                 raise ValueError(f"TARGET_MIN_RADIUS must be a number above 0, got {min_r!r}")
+            for name in ("FINAL_RUSH_SECONDS", "FINAL_RUSH_SPEED"):
+                v = fresh[name]
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0:
+                    raise ValueError(f"{name} must be a number, 0 or more, got {v!r}")
+            if not isinstance(fresh["FINAL_RUSH_TYPES"], (list, tuple)):
+                raise ValueError("FINAL_RUSH_TYPES must be a list of target type names")
             abilities = {n: check_ability_type(n, p) for n, p in fresh["ABILITY_TYPES"].items()}   # check first
             self.game.load_target_types(
                 fresh["TARGET_TYPES"],

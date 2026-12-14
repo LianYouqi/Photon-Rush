@@ -78,7 +78,10 @@ Modes are listed in `MODES` in `game/config.py`.
   card shows your current multiplier; the results show each player's best streak.
   Set in `STREAK`, `STREAK_STEP` and `STREAK_MAX`.
 - **Difficulty ramp:** new targets get smaller and faster as the round goes on (by the
-  end: 0.7x size, 1.6x speed). Points stay the same. Set in `TARGET_RAMP*`.
+  end: 0.6x size, 1.8x speed). Points stay the same. Set in `TARGET_RAMP*`.
+- **Final rush:** in the last 30 seconds (`FINAL_RUSH_SECONDS`) only standard and small
+  targets appear (`FINAL_RUSH_TYPES`), and they move 1.25x faster on top of the ramp
+  (`FINAL_RUSH_SPEED`). Rounds last 2 minutes (`ROUND_SECONDS`).
 - **Changing targets while the game runs:** edit `TARGET_TYPES` or the ramp in
   `game/config.py`, save, and press **F5**. New targets use the new settings. If the file
   has a mistake, the game says so and keeps the old settings. From code:

@@ -25,7 +25,7 @@ MODES = [
 ]
 
 # Rules
-ROUND_SECONDS = 90
+ROUND_SECONDS = 120             # 2 minutes
 FIRE_COOLDOWN = 0.35
 BEAM_SECONDS = 0.22            # how long a laser stays on screen (drawing only; hits are instant)
 BEAM_GROW_SECONDS = 0.04       # the beam shoots out from the muzzle over this time, then fades
@@ -60,7 +60,7 @@ HUD_CALLOUT_GAP = 0.14         # milestone callouts ("AWESOME!") one row further
 
 # Laser size: the beam's width in px. What you see is the hitbox, so a wider laser
 # also hits targets it only passes near. Each player has their own size.
-LASER_WIDTHS = [6, 6]          # starting width for P1, P2
+LASER_WIDTHS = [40, 40]        # starting width for P1, P2
 LASER_WIDTH_MIN = 2
 LASER_WIDTH_MAX = 100
 LASER_WIDTH_STEP = 4           # change per key press
@@ -156,7 +156,7 @@ TARGET_SPAWN_DELAY = 0.35      # pause before a replacement appears
 # or call Game.set_target_type(...) from code. Changes apply to targets that appear afterwards.
 TARGET_TYPES = {
     "standard": dict(weight=6, radius=24, speed=(30, 80),   life=(5.0, 8.0),  points=100, color=(235, 64, 52)),
-    "small":    dict(weight=2, radius=14, speed=(80, 140),  life=(3.5, 5.0),  points=300, color=(255, 196, 0)),
+    "small":    dict(weight=2, radius=14, speed=(110, 190), life=(3.5, 5.0),  points=300, color=(255, 196, 0)),
     "big":      dict(weight=2, radius=40, speed=(15, 35),   life=(7.0, 10.0), points=100, color=(70, 190, 120)),
 }
 
@@ -187,9 +187,16 @@ RICOCHET_BOUNCES = 3               # extra wall bounces per shot while "ricochet
 # Difficulty ramp: new targets get smaller and faster as the round goes on, reaching
 # these multipliers when the timer hits zero (1.0 = no change). Points don't change.
 TARGET_RAMP = True
-TARGET_RAMP_SIZE = 0.7         # x size at the end of the round
-TARGET_RAMP_SPEED = 1.6        # x speed at the end of the round
+TARGET_RAMP_SIZE = 0.6         # x size at the end of the round
+TARGET_RAMP_SPEED = 1.8        # x speed at the end of the round
 TARGET_MIN_RADIUS = 8          # the ramp never shrinks a target below this
+
+# Final rush: in the last FINAL_RUSH_SECONDS of a round, only the FINAL_RUSH_TYPES can appear,
+# and new targets move FINAL_RUSH_SPEED times faster on top of the ramp. Targets already on
+# screen are left alone. FINAL_RUSH_SECONDS = 0 turns it off. F5 reloads these too.
+FINAL_RUSH_SECONDS = 30
+FINAL_RUSH_TYPES = ["standard", "small"]
+FINAL_RUSH_SPEED = 1.25
 POP_SECONDS = 1.0              # seconds a hit target takes to be zapped out of existence (flash,
                                # electric arcs and glitching, then it collapses into a line and a dot)
 

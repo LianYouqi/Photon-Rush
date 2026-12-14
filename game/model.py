@@ -486,9 +486,17 @@ class Game:
         f = self.round_progress
         return 1.0 + (self.ramp_size - 1.0) * f, 1.0 + (self.ramp_speed - 1.0) * f
 
+    @property
+    def final_rush(self):
+        """True in the last config.FINAL_RUSH_SECONDS of a round."""
+        return self.phase == "playing" and 0 < self.time_left <= C.FINAL_RUSH_SECONDS
+
     def pick_target_type(self):
-        """A random type name, chosen by weight; None if every weight is 0."""
+        """A random type name, chosen by weight; None if every weight is 0. During the
+        final rush only config.FINAL_RUSH_TYPES can be picked (all types if none of them can)."""
         names = [n for n, t in self.target_types.items() if t["weight"] > 0]
+        if self.final_rush:
+            names = [n for n in names if n in C.FINAL_RUSH_TYPES] or names
         if not names:
             return None
         return self.rng.choices(names, weights=[self.target_types[n]["weight"] for n in names])[0]
@@ -504,6 +512,8 @@ class Game:
             raise ValueError(f"unknown target type {kind!r}; the types are: {', '.join(self.target_types)}")
         tt = self.target_types[kind]
         size_x, speed_x = self.ramp_multipliers()
+        if self.final_rush:
+            speed_x *= C.FINAL_RUSH_SPEED
         radius = max(min(C.TARGET_MIN_RADIUS, tt["radius"]), tt["radius"] * size_x)
         xlo, xhi, ylo, yhi = self.target_bounds
         for _ in range(30):  # keep new targets from overlapping existing ones
