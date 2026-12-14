@@ -101,6 +101,8 @@ class Effects:
         self._flash_surface = None
         self._shades = {}           # fire-text gradients, reused: (width, height, flicker step) -> Surface
         self._rush = False          # whether the final rush was on last frame (to announce it once)
+        self.leader = None          # with 2+ players: idx of the player strictly in the lead, else None
+        self.lead_pop = 0.0         # 1 just after the lead changed hands, fading to 0 (the crown pops)
         # The in-arena score (see hud.py): what it shows counts up toward the real score.
         self.shown: dict[int, float] = {}   # player idx -> score shown right now
         self.bump: dict[int, float] = {}    # player idx -> 1 just after a gain, fading to 0
@@ -184,7 +186,12 @@ class Effects:
 
     def _track_scores(self, game):
         """Notice each player's score growing (for the count-up and the "+N"). A score that
-        went down means a new game: the display jumps straight to it."""
+        went down means a new game: the display jumps straight to it. Also who leads."""
+        ranked = sorted(game.players, key=lambda q: -q.score)
+        leader = ranked[0].idx if len(ranked) > 1 and ranked[0].score > ranked[1].score else None
+        if leader is not None and leader != self.leader:
+            self.lead_pop = 1.0
+        self.leader = leader
         for p in game.players:
             before = self._real.get(p.idx)
             self._real[p.idx] = p.score
@@ -252,6 +259,7 @@ class Effects:
         self.popups = [pop for pop in self.popups if pop.age < pop.life]
         self.shake = max(0.0, self.shake - C.SHAKE_DECAY * dt)
         self.flash = max(0.0, self.flash - 2.5 * dt)
+        self.lead_pop = max(0.0, self.lead_pop - 3.0 * dt)
         for idx, real in self._real.items():   # the in-arena score counts up toward the real one
             shown = self.shown.get(idx, float(real))
             if shown < real:

@@ -82,6 +82,10 @@ class Renderer:
         self._border, self._border_key = None, None   # the arena's neon frame, built once per size
         self._hot_border = None                       # its white-hot version for the final rush
         self._counts = {}                             # countdown numbers, reused: (text, size, colour)
+        self._phase = None                            # last frame's phase, to notice a round ending
+        self._over_t = 0.0                            # seconds since the results appeared
+        self._confetti = []                           # [x, y, vx, vy, angle, spin, size, colour]
+        self._dt = 0.0
         self._grid, self._grid_key = None, None       # the arena's background grid, built once per size
         self._texts = {}   # rendered text, reused: (text, size, colour) -> Surface (see text())
         self._glows = {}   # soft additive glows, reused: (colour, radius, strength step) -> Surface
@@ -169,7 +173,14 @@ class Renderer:
     # ---- frame ---------------------------------------------------------
     def draw(self, game: Game, dt=0.0, effects=None, mode_index=0, paused=False):
         self.t += dt
+        self._dt = dt
         self._effects = effects
+        if game.phase == "over" and self._phase != "over":
+            self._over_t = 0.0
+            self._start_confetti(game)
+        elif game.phase == "over":
+            self._over_t += dt
+        self._phase = game.phase
         self._mode_index = mode_index   # which entry of config.MODES the menu highlights
         # Clear only around the arena: draw_arena covers the arena itself with its grid.
         W, H = self.screen.get_size()
@@ -361,6 +372,11 @@ class Renderer:
                     self.screen.blit(gain, gain.get_rect(midleft=(rect.right + 12, rect.centery - 8 - 70 * t)))
             if C.STREAK:
                 self._draw_hud_streak(p, x, rect.bottom + 6)
+            if C.LEAD_CROWN and fx and fx.leader == p.idx:
+                pop = fx.lead_pop
+                if pop > 0:
+                    self.add_glow((255, 196, 0), (x, rect.top - 4), 60, pop)
+                self.draw_crown((x, rect.top - 4), 46 * (1 + 0.6 * pop), lerp(ARENA_BG, (255, 196, 0), 0.8 + 0.2 * pop))
 
     def draw_countdown(self, game):
         """The last COUNTDOWN_SECONDS in big see-through numbers in the middle of the arena, behind
@@ -380,6 +396,53 @@ class Renderer:
             img = self._counts[key] = self.font(size).render(str(n), True, color)
         img.set_alpha(int(255 * (0.42 if final else 0.22) * (1 - 0.55 * into)))
         self.screen.blit(img, img.get_rect(center=self.to_screen(C.ARENA_W / 2, C.ARENA_H * 0.55)))
+
+    def draw_crown(self, center, width, color):
+        """A three-pointed crown (the leader, the winner)."""
+        cx, cy = center
+        k = width / 2
+        shape = ((-1, 0.42), (-1, -0.42), (-0.5, 0.02), (0, -0.62), (0.5, 0.02), (1, -0.42), (1, 0.42))
+        pts = [(cx + x * k, cy + y * k) for x, y in shape]
+        pygame.draw.polygon(self.screen, color, pts)
+        pygame.draw.polygon(self.screen, lighten(color, 0.35), pts, 2)
+        for x, y in ((-1, -0.42), (0, -0.62), (1, -0.42)):
+            pygame.draw.circle(self.screen, lighten(color, 0.35), (cx + x * k, cy + y * k), max(2, k * 0.12))
+
+    def _start_confetti(self, game):
+        """Confetti for the results: the winner's colour (every winner's, in a tie) with gold and white."""
+        self._confetti = []
+        if not C.CONFETTI or not game.players or max(p.score for p in game.players) <= 0:
+            return
+        colors = [p.color for p in game.winners()] + [(255, 196, 0), (255, 255, 255)]
+        rng = random.Random()
+        for _ in range(160):
+            self._confetti.append([rng.uniform(0, C.ARENA_W), rng.uniform(-C.ARENA_H * 0.9, -10),
+                                   rng.uniform(-60, 60), rng.uniform(60, 200), rng.uniform(0, 360),
+                                   rng.uniform(-400, 400), rng.uniform(5, 10), rng.choice(colors)])
+
+    def _draw_confetti(self):
+        dt = min(0.05, self._dt)
+        live = []
+        for c in self._confetti:
+            c[3] = min(260.0, c[3] + 220 * dt)                        # falls, up to a drifting speed
+            c[0] += (c[2] + 50 * math.sin(self.t * 3 + c[5])) * dt   # sways
+            c[1] += c[3] * dt
+            c[4] += c[5] * dt
+            if c[1] > C.ARENA_H + 20:
+                continue
+            live.append(c)
+            x, y = self.to_screen(c[0], c[1])
+            a = math.radians(c[4])
+            w, h = c[6], c[6] * 0.45 * (0.3 + 0.7 * abs(math.sin(a * 1.7)))   # flutters as it turns
+            ca, sa = math.cos(a), math.sin(a)
+            pts = [(x + dx * ca - dy * sa, y + dx * sa + dy * ca) for dx, dy in ((-w, -h), (w, -h), (w, h), (-w, h))]
+            pygame.draw.polygon(self.screen, c[7], pts)
+        self._confetti = live
+
+    def _counted(self, n, delay=0.0):
+        """n counting up from 0 on the results screen (over about a second, easing out)."""
+        t = min(1.0, max(0.0, (self._over_t - delay) / 1.1))
+        return int(round(n * (1 - (1 - t) ** 3)))
 
     def _draw_hud_streak(self, p, x, top):
         """The multiplier ("x3") and one pip per hit toward the next one (all lit at the max)."""
@@ -1031,6 +1094,11 @@ class Renderer:
 
     def draw_over(self, game):
         self._dim_arena()
+        if self._confetti:
+            clip = self.screen.get_clip()
+            self.screen.set_clip(pygame.Rect(C.ARENA_X, C.ARENA_Y, C.ARENA_W, C.ARENA_H))
+            self._draw_confetti()
+            self.screen.set_clip(clip)
         board = self.board
         # The results start in the middle. After LEADERBOARD_DELAY the leaderboard fades in on the
         # right while the results glide left to make room.
@@ -1046,7 +1114,7 @@ class Renderer:
         self.text("TIME!", 64, TEXT, center=(cx, y))
         if len(game.players) == 1:
             p = game.players[0]
-            self.text(points_label(p.score), 44, p.color, center=(cx, y + 70))
+            self.text(points_label(self._counted(p.score)), 44, p.color, center=(cx, y + 70))
             self.text(f"{p.targets} target{'' if p.targets == 1 else 's'} hit   {p.shots} shots   "
                       f"{p.accuracy}% accuracy", 26, TEXT, center=(cx, y + 140))
             if C.STREAK:
@@ -1054,7 +1122,9 @@ class Renderer:
         else:
             winners = game.winners()
             if len(winners) == 1:
-                self.text(f"{winners[0].name} wins", 40, winners[0].color, center=(cx, y + 65))
+                won = self.text(f"{winners[0].name} wins", 40, winners[0].color, center=(cx, y + 65))
+                if C.LEAD_CROWN:
+                    self.draw_crown((won.left - 34, won.centery), 40, (255, 196, 0))
             else:
                 self.text("It's a tie: " + ", ".join(p.name for p in winners), 36, TEXT, center=(cx, y + 65))
             y += 150
@@ -1062,7 +1132,7 @@ class Renderer:
                 self.text(f"{rank}.", 26, DIM, midright=(cx - 240, y))
                 draw_shape(self.screen, p.shape, p.color, (cx - 210, y), 13)
                 self.text(p.name, 26, TEXT, midleft=(cx - 180, y))
-                self.text(points_label(p.score), 26, p.color, midleft=(cx - 100, y))
+                self.text(points_label(self._counted(p.score, 0.15 * rank)), 26, p.color, midleft=(cx - 100, y))
                 streak = f"   best streak {p.best_streak}" if C.STREAK else ""
                 self.text(f"{p.targets} hit   {p.accuracy}%{streak}", 20, DIM, midleft=(cx + 100, y + 2))
                 y += 50

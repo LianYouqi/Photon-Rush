@@ -148,6 +148,8 @@ ROUND_BANNERS = True           # a big "GO!" when a round starts and "FINAL RUSH
                                # begins (the border then pulses white-hot and the timer turns orange)
 COUNTDOWN_SECONDS = 10         # the last seconds count down in big numbers behind the targets (0 = off)
 TIMER_BAR = True               # a bar under the timer showing how much of the round is left
+LEAD_CROWN = True              # with 2+ players: a crown over the leader's score that pops when the lead changes
+CONFETTI = True                # confetti in the winner's colour on the results screen
 
 # Aim guide: dashed line showing where the laser will go
 AIM_GUIDE = True               # set False to hide it
