@@ -9,6 +9,6 @@ round start sound `sounds/countdown` and the game over sound `sounds/round_end`.
 
 | File | Author | Source | License |
 |---|---|---|---|
-| `sounds/power_up.ogg` | **TODO: author's name from the source page** | https://opengameart.org/content/power-up-sound-effects (original file name: `power_up_sound_v1.ogg`) | **TODO: license from the source page** |
-| `music/menu.mp3` ("Laser Flow") | Nalyver | Original file name: `nalyver-laser-flow-617286.mp3`. Source site not recorded: add the URL | Check the license on the source site |
+| `sounds/power_up.ogg` | Spring Spring | https://opengameart.org/content/power-up-sound-effects (original file name: `power_up_sound_v1.ogg`) | CC0 (credit not required) |
+| `music/menu.mp3` ("Laser Flow") | Nalyver | Pixabay, https://pixabay.com/music/search/laser/ (track ID 617286; original file name: `nalyver-laser-flow-617286.mp3`) | Pixabay Content License (free to use, credit not required) |
 | `music/round.ogg` ("Analog Beats (looped)") | OgelGames | https://opengameart.org/content/analog-beats-looped (original file name: `analog_beats.ogg`) | CC0 (credit not required) |
