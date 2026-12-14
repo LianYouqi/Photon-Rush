@@ -4,8 +4,8 @@ List every asset that is not original work: file, author, source URL, license.
 
 Original to this project: `sounds/shot.wav`, `sounds/ricochet_crack.wav`, and the target sounds
 `sounds/target_standard_*`, `target_small_*` and `target_big_*`, the streak sounds `sounds/streak_2` to `streak_4` and `streak_lost`, and the
-score milestone sounds `sounds/milestone_5000`, `milestone_10000` and `milestone_20000`, and the
-game over sound `sounds/round_end`.
+score milestone sounds `sounds/milestone_5000`, `milestone_10000` and `milestone_20000`, the
+round start sound `sounds/countdown` and the game over sound `sounds/round_end`.
 
 | File | Author | Source | License |
 |---|---|---|---|
