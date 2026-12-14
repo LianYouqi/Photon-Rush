@@ -73,6 +73,11 @@ class Popup:
     fire: float = 0.0        # flame strength for fiery callouts (0 = plain text)
     width: float = 0.0       # drawn width, so flames can rise along the whole word
     embers: float = 0.0      # flames owed (spawned a few per frame)
+    pop_in: float = 0.0      # starts this much bigger and settles in 0.12 s (hit numbers)
+    img: object = None       # the text as drawn (with its outline), kept while its size holds
+    img_size: int = 0
+    sub_img: object = None
+    slot: tuple = ()         # (kind, player): a new popup in the same slot replaces the old one
 
 
 @dataclass
@@ -110,9 +115,15 @@ class Effects:
             if kind == "shot":
                 self.add_shake(C.SHAKE_SHOT)
             elif kind == "target":
-                _, idx, x, y, points, color, *_ = event
+                _, idx, x, y, points, color, *rest = event
                 self.burst(x, y, color, min(60, 18 + 6 * max(0, points // 100 - 1)))   # bigger bursts for pricier hits
-                self.popups.append(Popup(x, y - 30, f"+{points:,}", game.players[idx].color))
+                # The points, outlined so they read over anything, bigger when worth more, with
+                # the streak multiplier under them when there is one ("+300" / "x3").
+                base = game.target_types.get(rest[0], {}).get("points", 0) if rest else 0
+                mult = points // base if base else 1
+                self.popups.append(Popup(x, y - 30, f"+{points:,}", _mix(game.players[idx].color, (255, 255, 255), 0.3),
+                                         size=28 if points < 200 else (32 if points < 500 else 38),
+                                         sub=f"x{mult}" if mult > 1 else "", pop_in=0.4))
                 self.add_shake(C.SHAKE_HIT)
             elif kind == "streak_up":
                 _, idx, mult = event
@@ -120,23 +131,23 @@ class Effects:
                 x, y = hud.callout_spot(p, 0)
                 callout = C.STREAK_CALLOUTS.get(mult)
                 if callout:
-                    self.popups.append(Popup(x, y, callout, p.color, life=1.4, size=44,
-                                             sub=f"x{mult} STREAK", punch=True,
-                                             fire=C.FIRE_TEXT * (0.3 + 0.3 * (mult - 1))))
+                    self._callout(Popup(x, y, callout, p.color, life=1.4, size=44,
+                                        sub=f"x{mult} STREAK", punch=True,
+                                        fire=C.FIRE_TEXT * (0.3 + 0.3 * (mult - 1)), slot=("streak", idx)))
                 else:
-                    self.popups.append(Popup(x, y, f"x{mult} STREAK!", p.color, life=1.2))
+                    self._callout(Popup(x, y, f"x{mult} STREAK!", p.color, life=1.2, slot=("streak", idx)))
             elif kind == "milestone":
                 _, idx, score = event
                 p = game.players[idx]
                 x, y = hud.callout_spot(p, 1)
                 callout = C.MILESTONE_CALLOUTS.get(score, f"{score:,}!")
-                self.popups.append(Popup(x, y, callout, p.color, life=1.8, size=52,
-                                         sub=f"{score:,} POINTS", punch=True, fire=C.FIRE_TEXT * 1.0))
+                self._callout(Popup(x, y, callout, p.color, life=1.8, size=52, sub=f"{score:,} POINTS",
+                                    punch=True, fire=C.FIRE_TEXT * 1.0, slot=("milestone", idx)))
                 self.flash_screen(p.color, 0.25)
             elif kind == "streak_lost":
                 _, idx, mult = event
                 x, y = hud.callout_spot(game.players[idx], 0)
-                self.popups.append(Popup(x, y, f"x{mult} lost", (130, 140, 165), life=0.9))
+                self._callout(Popup(x, y, f"x{mult} lost", (130, 140, 165), life=0.9, slot=("streak", idx)))
             elif kind == "ability":
                 _, idx, name, x, y, color = event
                 self.burst(x, y, color, 40)
@@ -150,6 +161,12 @@ class Effects:
                 self.popups.append(Popup(x, y, f"{name} ended", (130, 140, 165), life=0.9))
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)
+
+    def _callout(self, popup):
+        """Show a callout, replacing the one already in its slot (so "x3 lost" never lands on top
+        of the "ON FIRE!" it cancels)."""
+        self.popups = [p for p in self.popups if p.slot != popup.slot]
+        self.popups.append(popup)
 
     def _track_scores(self, game):
         """Notice each player's score growing (for the count-up and the "+N"). A score that
@@ -255,14 +272,22 @@ class Effects:
             size = pop.size
             if pop.punch:                      # starts 60% bigger and snaps down in 0.15 s
                 size = round(pop.size * (1 + 0.6 * max(0.0, 1 - pop.age / 0.15)))
+            elif pop.pop_in:
+                size = round(pop.size * (1 + pop.pop_in * max(0.0, 1 - pop.age / 0.12)))
+            alpha = int(255 * (1 - f * f))     # stays solid, then fades out at the end
             if pop.fire > 0:
                 pop.width = self._draw_fire_text(renderer, pop, size, f, (x, y))
             else:
-                renderer.text(pop.text, size, _fade(pop.color, f), center=(x, y))
+                if pop.img is None or pop.img_size != size:
+                    pop.img, pop.img_size = renderer.outlined_text(pop.text, size, pop.color), size
+                pop.img.set_alpha(alpha)
+                renderer.screen.blit(pop.img, pop.img.get_rect(center=(x, y)))
             if pop.sub:
-                sub_color = pop.color if pop.fire > 0 else (230, 235, 245)   # whose it is, under the flames
-                renderer.text(pop.sub, max(14, pop.size // 2), _fade(sub_color, f),
-                              center=(x, y + pop.size * 0.75))
+                if pop.sub_img is None:
+                    sub_color = pop.color if pop.fire > 0 else (230, 235, 245)   # whose it is, under the flames
+                    pop.sub_img = renderer.outlined_text(pop.sub, max(14, pop.size // 2), sub_color)
+                pop.sub_img.set_alpha(alpha)
+                renderer.screen.blit(pop.sub_img, pop.sub_img.get_rect(center=(x, y + pop.size * 0.75)))
 
     @staticmethod
     def _flame_points(x, y, r, lean):

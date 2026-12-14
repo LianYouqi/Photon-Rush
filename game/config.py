@@ -139,6 +139,9 @@ BLASTER_GAUGES = True          # above each blaster: a charge arc (full = ready 
                                # active power-up in its colour, draining as it runs out
 BLASTER_RECOIL = 6             # px a blaster kicks back when it fires (0 = none)
 BLASTER_HEAT = True            # a blaster glows hotter as its streak multiplier climbs
+TARGET_GLOW = True             # a soft glow around each target, so it stands out from the grid
+TARGET_TIMERS = True           # a thin ring around each target that runs down with its time left
+TARGET_RIPPLE = True           # a ripple where a new target appears
 
 # Aim guide: dashed line showing where the laser will go
 AIM_GUIDE = True               # set False to hide it

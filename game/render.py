@@ -109,6 +109,18 @@ class Renderer:
         (surf or self.screen).blit(img, rect)
         return rect
 
+    def outlined_text(self, s, size, color, outline=(7, 9, 16), px=2):
+        """Text with a dark outline, so it stays readable over beams, glows and bright targets."""
+        font = self.font(size)
+        fg, bg = font.render(s, True, color), font.render(s, True, outline)
+        surf = pygame.Surface((fg.get_width() + 2 * px, fg.get_height() + 2 * px), pygame.SRCALPHA)
+        for dx in (-px, 0, px):
+            for dy in (-px, 0, px):
+                if dx or dy:
+                    surf.blit(bg, (px + dx, px + dy))
+        surf.blit(fg, (px, px))
+        return surf
+
     def glow(self, color, radius, strength=1.0):
         """A soft round light, brightest in the middle, for add_glow. Cached by colour, size and
         strength (in 8 steps), so drawing one is a single small copy."""
@@ -395,16 +407,28 @@ class Renderer:
             pygame.draw.circle(self.screen, TEXT if will_hit else color, self.to_screen(x1, y1), ring, 2)
 
     def draw_target(self, tg):
+        """A target (or power-up) with a soft glow, a ripple when it appears and a thin ring that
+        runs down with its time left, brightening near the end; it blinks out in its last second."""
         remaining = tg.life - tg.age
         if remaining < 1.0 and int(remaining * 8) % 2 == 0:
             return  # blink out before vanishing
         r = tg.radius * min(1.0, tg.age / 0.25)  # grow in when it appears
         if r < 2:
             return
+        c = self.to_screen(tg.x, tg.y)
+        if C.TARGET_GLOW:
+            self.add_glow(tg.color, c, r * 2.1, 0.45)
+        if C.TARGET_RIPPLE and tg.age < 0.5:
+            e = tg.age / 0.5
+            pygame.draw.circle(self.screen, lerp(ARENA_BG, lighten(tg.color, 0.4), 1 - e), c,
+                               int(tg.radius * (1.1 + 1.6 * e)), 2)
         if tg.ability:
             self.draw_ability_target(tg, r)
         else:
-            draw_bullseye(self.screen, tg.color, self.to_screen(tg.x, tg.y), r)
+            draw_bullseye(self.screen, tg.color, c, r)
+        if C.TARGET_TIMERS and tg.life > 0:
+            left = max(0.0, remaining / tg.life)
+            self.arc(lerp(ARENA_BG, TEXT, 0.28 + 0.5 * (1 - left)), c, r + 6, -90, -90 + 360 * left, 2)
 
     def draw_ability_target(self, tg, r):
         """A power-up: a hexagon with its ability's icon, drawn with a glitch look. Just after a
