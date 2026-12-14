@@ -133,6 +133,13 @@ SHAKE_SHOT = 10                # screen shake strength (px) when firing
 SHAKE_HIT = 5                  # ... when a target is hit
 SHAKE_DECAY = 30               # how fast shake dies down (px/s)
 
+# Blaster feedback (drawing only: the rules never see these)
+BLASTER_GAUGES = True          # above each blaster: a charge arc (full = ready to fire; it empties on a
+                               # shot and refills over FIRE_COOLDOWN) and, further out, one arc per
+                               # active power-up in its colour, draining as it runs out
+BLASTER_RECOIL = 6             # px a blaster kicks back when it fires (0 = none)
+BLASTER_HEAT = True            # a blaster glows hotter as its streak multiplier climbs
+
 # Aim guide: dashed line showing where the laser will go
 AIM_GUIDE = True               # set False to hide it
 AIM_DASH = 14                  # length of each dash

@@ -9,7 +9,7 @@ from input.controller import KEYMAPS
 
 from . import config as C
 from . import hud
-from .model import Game, Player
+from .model import INWARD, Game, Player
 
 BG = (13, 17, 28)
 PANEL = (22, 28, 44)
@@ -19,6 +19,7 @@ TEXT = (230, 235, 245)
 DIM = (130, 140, 165)
 RED = (255, 90, 90)
 ARENA_BG = (16, 21, 34)
+HEAT = ((215, 45, 20), (255, 120, 25), (255, 200, 60), (255, 245, 170))   # a streak's glow, coolest first
 
 # Unit-sized outlines, pointing along +x so they can be rotated to face inward.
 SHAPES = {
@@ -81,6 +82,9 @@ class Renderer:
         self._border, self._border_key = None, None   # the arena's neon frame, built once per size
         self._grid, self._grid_key = None, None       # the arena's background grid, built once per size
         self._texts = {}   # rendered text, reused: (text, size, colour) -> Surface (see text())
+        self._glows = {}   # soft additive glows, reused: (colour, radius, strength step) -> Surface
+        self._cooling = {}     # player idx -> whether their blaster was recharging last frame
+        self._ready_at = {}    # player idx -> when their blaster last finished recharging
 
     def notify(self, message, seconds=2.5):
         """Show a short message at the top of the arena (e.g. after reloading settings)."""
@@ -104,6 +108,46 @@ class Renderer:
         rect = img.get_rect(**anchor)
         (surf or self.screen).blit(img, rect)
         return rect
+
+    def glow(self, color, radius, strength=1.0):
+        """A soft round light, brightest in the middle, for add_glow. Cached by colour, size and
+        strength (in 8 steps), so drawing one is a single small copy."""
+        level = max(1, min(8, round(strength * 8)))
+        R = max(2, int(radius))
+        key = (tuple(color[:3]), R, level)
+        surf = self._glows.get(key)
+        if surf is None:
+            if len(self._glows) > 300:
+                self._glows.clear()
+            surf = self._glows[key] = pygame.Surface((2 * R, 2 * R))
+            surf.fill((0, 0, 0))                     # black adds nothing
+            steps = max(6, R // 2)
+            for i in range(steps):                    # outermost (faintest) first
+                t = (i + 1) / steps
+                c = [int(ch * level / 8 * t * t) for ch in color[:3]]
+                pygame.draw.circle(surf, c, (R, R), max(1, int(R * (1 - i / steps))))
+        return surf
+
+    def add_glow(self, color, center, radius, strength=1.0):
+        """Add light onto the canvas: it brightens what is under it, like a real glow."""
+        if strength > 0.06 and radius >= 2:
+            surf = self.glow(color, radius, strength)
+            self.screen.blit(surf, surf.get_rect(center=(int(center[0]), int(center[1]))),
+                             special_flags=pygame.BLEND_RGB_ADD)
+
+    def arc(self, color, center, radius, a0, a1, width):
+        """A thick arc from angle a0 to a1 (degrees, clockwise on screen, 0 = right) with round ends."""
+        if a1 < a0:
+            a0, a1 = a1, a0
+        if a1 - a0 < 0.5:
+            return
+        n = max(2, int((a1 - a0) / 5) + 2)
+        cx, cy = center
+        pts = [(cx + radius * math.cos(math.radians(a0 + (a1 - a0) * i / (n - 1))),
+                cy + radius * math.sin(math.radians(a0 + (a1 - a0) * i / (n - 1)))) for i in range(n)]
+        pygame.draw.lines(self.screen, color, False, pts, width)
+        for end in (pts[0], pts[-1]):
+            pygame.draw.circle(self.screen, color, end, max(1, width // 2))
 
     def to_screen(self, x, y):
         return (int(C.ARENA_X + x), int(C.ARENA_Y + y))
@@ -191,7 +235,7 @@ class Renderer:
         for b in game.beams:
             self.draw_beam(b)
         for p in game.players:
-            self.draw_blaster(p)
+            self.draw_blaster(p, game)
         if self._effects:
             self._effects.draw(self)
 
@@ -604,17 +648,68 @@ class Renderer:
             pygame.draw.line(self.screen, core, p_from, p_to, max(1, round(2 * size)))
         self.screen.set_clip(old_clip)
 
-    def draw_blaster(self, p: Player):
-        pos = self.to_screen(*p.pos)
+    def draw_blaster(self, p: Player, game=None):
+        """A blaster: its body and barrel, plus (during a round) a kick and a muzzle flash when it
+        fires, its charge and power-up arcs, and a glow that gets hotter with its streak."""
+        x, y = self.to_screen(*p.pos)
         r = C.BODY_RADIUS
         dx, dy = p.direction
-        start = (pos[0] + dx * r * 0.3, pos[1] + dy * r * 0.3)
-        end = (pos[0] + dx * (r + 18), pos[1] + dy * (r + 18))
+        playing = game is not None and game.phase == "playing"
+        cd = max(1e-6, C.FIRE_COOLDOWN)
+        cool = min(1.0, max(0.0, p.cooldown / cd))   # 1 the moment it fires, 0 when ready again
+        if playing:
+            kick = C.BLASTER_RECOIL * max(0.0, (cool - 0.6) / 0.4) ** 2
+            x, y = round(x - dx * kick), round(y - dy * kick)
+            if C.BLASTER_HEAT and p.multiplier > 1:
+                self._draw_heat(p, (x, y))
+            if C.BLASTER_GAUGES:
+                self._draw_gauges(p, game, (x, y), cool)
+        start = (x + dx * r * 0.3, y + dy * r * 0.3)
+        end = (x + dx * (r + 18), y + dy * (r + 18))
         pygame.draw.line(self.screen, lighten(p.color, 0.6), start, end, 9)
-        draw_shape(self.screen, p.shape, p.color, pos, r, facing=p.heading)
-        self.text(p.name, 16, (10, 14, 24), center=pos)
-        if p.cooldown > C.FIRE_COOLDOWN - 0.07:
-            pygame.draw.circle(self.screen, (255, 255, 255), (int(end[0]), int(end[1])), 8)
+        draw_shape(self.screen, p.shape, p.color, (x, y), r, facing=p.heading)
+        self.text(p.name, 16, (10, 14, 24), center=(x, y))
+        flash = (p.cooldown - (C.FIRE_COOLDOWN - 0.08)) / 0.08     # 1 -> 0 over 0.08 s after a shot
+        if flash > 0:
+            self.add_glow(lighten(p.beam_color, 0.3), end, 34, flash)
+            pygame.draw.circle(self.screen, (255, 255, 255), (int(end[0]), int(end[1])), max(3, int(9 * flash)))
+
+    def _draw_gauges(self, p, game, center, cool):
+        """Arcs over the blaster, facing into the arena. The inner one is the charge: full when it
+        can fire, empty right after a shot, refilling over FIRE_COOLDOWN (with a glint when it is
+        ready again). Further out, one arc per active power-up in its colour, draining as its time
+        runs out and blinking for the last 2 seconds (the same colour as its target and popup)."""
+        a0 = INWARD[p.edge] - 90                       # left end of the half circle, seen from the blaster
+        rad = C.BODY_RADIUS + 14
+        if cool <= 0 and self._cooling.get(p.idx):
+            self._ready_at[p.idx] = self.t
+        self._cooling[p.idx] = cool > 0
+        glint = max(0.0, 1 - (self.t - self._ready_at.get(p.idx, -9.0)) / 0.2)
+        self.arc(lerp(ARENA_BG, p.color, 0.25), center, rad, a0, a0 + 180, 4)
+        if cool > 0:      # recharging: a dimmer arc growing back
+            self.arc(lerp(ARENA_BG, p.color, 0.7), center, rad, a0, a0 + 180 * (1 - cool), 4)
+        else:
+            self.arc(lerp(lighten(p.color, 0.3), (255, 255, 255), glint), center, rad, a0, a0 + 180, 4)
+        for k, name in enumerate(sorted(n for n, left in p.abilities.items() if left > 0)):
+            left = p.abilities[name]
+            kind = game.ability_types.get(name, {})
+            total = max(left, kind.get("duration", left))
+            color = kind.get("color", TEXT)
+            if left < 2.0 and int(self.t * 8) % 2 == 0:
+                color = lerp(color, ARENA_BG, 0.65)     # about to run out
+            rr = rad + 10 * (k + 1)
+            self.arc(lerp(ARENA_BG, color, 0.22), center, rr, a0, a0 + 180, 3)
+            self.arc(color, center, rr, a0, a0 + 180 * left / total, 4)
+
+    def _draw_heat(self, p, center):
+        """A glow under the blaster that gets bigger, brighter and hotter (red to yellow-white) with
+        each streak multiplier, flickering like a flame."""
+        heat = (p.multiplier - 1) / max(1, C.STREAK_MAX - 1)              # 0 .. 1
+        t = heat * (len(HEAT) - 1)
+        i = min(int(t), len(HEAT) - 2)
+        color = lerp(HEAT[i], HEAT[i + 1], t - i)
+        flicker = 0.8 + 0.2 * math.sin(self.t * 19 + p.idx * 2) * math.sin(self.t * 7.7)
+        self.add_glow(color, center, C.BODY_RADIUS * (2.2 + 1.2 * heat), (0.45 + 0.45 * heat) * flicker)
 
     def draw_scores(self, game):
         n = len(game.players)
