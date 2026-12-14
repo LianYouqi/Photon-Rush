@@ -140,8 +140,31 @@ Modes are listed in `MODES` in `game/config.py`.
   (`music/menu.mp3`), which loops on the start and results screens (after a round it starts
   15 s in, `RESULTS_MUSIC_START`), and the round music
   (`music/round.ogg`), which loops during a round. Each track fades out and the next fades in
-  when a round starts or ends (`MUSIC_FADE_SECONDS` in `game/config.py`). The other sounds are
-  still missing, so those moments are silent (names in `assets/README.md`).
+  when a round starts or ends (`MUSIC_FADE_SECONDS` in `game/config.py`). A round starts with a
+  "beep, beep, BEEP!" (`sounds/countdown.wav`) and ends with a game over jingle
+  (`sounds/round_end.wav`); all file names are in `assets/README.md`.
+- **Visual feedback** (drawing only; each part can be switched off in `game/config.py`):
+  - *Blasters:* an arc over each blaster is full when it can fire, empties on a shot and
+    refills over the cooldown, so a press during the cooldown never looks like a broken
+    trigger. Further out, one arc per active power-up in its colour drains as it runs out and
+    blinks for its last 2 seconds. A blaster kicks back and flashes when it fires, and glows
+    hotter with each streak multiplier (`BLASTER_GAUGES`, `BLASTER_RECOIL`, `BLASTER_HEAT`).
+  - *Lasers* fade by narrowing to a bright thread; wide (grow) beams get a soft glowing edge.
+    While fully lit a beam is exactly as wide as what it hits.
+  - *Targets* glow softly, ripple when they appear and carry a thin ring that runs down with
+    their time left (`TARGET_GLOW`, `TARGET_TIMERS`, `TARGET_RIPPLE`). Hit numbers are
+    outlined, grow with the points and show the multiplier ("+300" / "x3"); a new streak
+    callout replaces the old one, so "x3 lost" never covers "ON FIRE!".
+  - *Round:* a big "GO!" at the start; "FINAL RUSH!" when the final rush begins, with a
+    white-hot pulsing border and an orange timer; the last 10 seconds count down in big
+    numbers behind the targets; a bar under the timer shows the time left (`ROUND_BANNERS`,
+    `COUNTDOWN_SECONDS`, `TIMER_BAR`).
+  - *Double:* a gold crown over the leader's score pops when the lead changes (`LEAD_CROWN`).
+  - *Results:* confetti in the winner's colour, scores counting up and a crown by the winner
+    (`CONFETTI`).
+  - *Physical blasters:* each score card has a link dot (green connected, yellow waiting,
+    blinking red lost), a blaster whose link drops shows "BLASTER: reconnecting" (or "no
+    signal") above it, and the menu says whether each blaster is connected yet.
 
 ## Settings
 
