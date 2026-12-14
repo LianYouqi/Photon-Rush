@@ -79,6 +79,8 @@ class Renderer:
         self._notice, self._notice_until = "", 0.0
         self.board = None   # leaderboard to show, set by App each frame (see App.board_view)
         self._border, self._border_key = None, None   # the arena's neon frame, built once per size
+        self._grid, self._grid_key = None, None       # the arena's background grid, built once per size
+        self._texts = {}   # rendered text, reused: (text, size, colour) -> Surface (see text())
 
     def notify(self, message, seconds=2.5):
         """Show a short message at the top of the arena (e.g. after reloading settings)."""
@@ -90,8 +92,15 @@ class Renderer:
             self.fonts[size] = pygame.font.SysFont("segoeui,arial,helvetica", size, bold=True)
         return self.fonts[size]
 
+    TEXT_CACHE = 600   # rendered strings kept for reuse (the HUD, cards and header repeat every frame)
+
     def text(self, s, size, color=TEXT, surf=None, **anchor):
-        img = self.font(size).render(s, True, color)
+        key = (s, size, tuple(color))
+        img = self._texts.get(key)
+        if img is None:
+            if len(self._texts) >= self.TEXT_CACHE:
+                del self._texts[next(iter(self._texts))]    # forget the oldest
+            img = self._texts[key] = self.font(size).render(s, True, color)
         rect = img.get_rect(**anchor)
         (surf or self.screen).blit(img, rect)
         return rect
@@ -104,7 +113,12 @@ class Renderer:
         self.t += dt
         self._effects = effects
         self._mode_index = mode_index   # which entry of config.MODES the menu highlights
-        self.screen.fill(BG)
+        # Clear only around the arena: draw_arena covers the arena itself with its grid.
+        W, H = self.screen.get_size()
+        ax, ay, aw, ah = C.ARENA_X, C.ARENA_Y, C.ARENA_W, C.ARENA_H
+        for rect in ((0, 0, W, ay), (0, ay + ah, W, H - ay - ah), (0, ay, ax, ah), (ax + aw, ay, W - ax - aw, ah)):
+            if rect[2] > 0 and rect[3] > 0:
+                self.screen.fill(BG, rect)
         self.draw_arena(game)
         if game.phase == "ready":
             self.draw_ready(game)
@@ -119,7 +133,8 @@ class Renderer:
         self.draw_scores(game)
 
         offset = effects.shake_offset() if effects else (0, 0)
-        self.display.fill(BG)
+        if offset != (0, 0):
+            self.display.fill(BG)        # a shaken canvas leaves a strip uncovered at one side
         self.display.blit(self.screen, offset)
         if effects:
             effects.draw_flash(self.display)
@@ -150,15 +165,16 @@ class Renderer:
     def draw_arena(self, game):
         ax, ay, aw, ah = C.ARENA_X, C.ARENA_Y, C.ARENA_W, C.ARENA_H
         arena = pygame.Rect(ax, ay, aw, ah)
-        pygame.draw.rect(self.screen, ARENA_BG, arena)
-        rows = 19                                   # square grid cells, however wide the arena is
-        cols = max(1, round(aw / (ah / rows)))
-        for i in range(1, cols):
-            x = ax + i * aw // cols
-            pygame.draw.line(self.screen, GRID, (x, ay), (x, ay + ah))
-        for i in range(1, rows):
-            y = ay + i * ah // rows
-            pygame.draw.line(self.screen, GRID, (ax, y), (ax + aw, y))
+        if self._grid_key != (aw, ah):              # drawn once, then just copied each frame
+            self._grid, self._grid_key = pygame.Surface((aw, ah)), (aw, ah)
+            self._grid.fill(ARENA_BG)
+            rows = 19                               # square grid cells, however wide the arena is
+            cols = max(1, round(aw / (ah / rows)))
+            for i in range(1, cols):
+                pygame.draw.line(self._grid, GRID, (i * aw // cols, 0), (i * aw // cols, ah))
+            for i in range(1, rows):
+                pygame.draw.line(self._grid, GRID, (0, i * ah // rows), (aw, i * ah // rows))
+        self.screen.blit(self._grid, arena)
         self.draw_arena_border(arena)
 
         for p in game.players:

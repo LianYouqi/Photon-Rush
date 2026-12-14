@@ -27,11 +27,23 @@ def _mix(a, b, t):
 FIRE = ((255, 245, 170), (255, 200, 60), (255, 120, 25), (215, 45, 20))
 
 
-def _fire_color(t):
-    """A colour along FIRE for t from 0 (hottest) to 1 (coolest)."""
+def _fire_mix(t):
     t = min(1.0, max(0.0, t)) * (len(FIRE) - 1)
     i = min(int(t), len(FIRE) - 2)
     return _mix(FIRE[i], FIRE[i + 1], t - i)
+
+
+_FIRE_STEPS = 255
+_FIRE_TABLE = [_fire_mix(i / _FIRE_STEPS) for i in range(_FIRE_STEPS + 1)]   # worked out once
+
+
+def _fire_color(t):
+    """A colour along FIRE for t from 0 (hottest) to 1 (coolest)."""
+    return _FIRE_TABLE[int(min(1.0, max(0.0, t)) * _FIRE_STEPS)]
+
+
+# The round bottom of a flame: points on a unit half-circle (worked out once, not per flame).
+_FLAME_ROUND = [(math.cos(i * math.pi / 6), math.sin(i * math.pi / 6)) for i in range(7)]
 
 
 @dataclass
@@ -81,6 +93,7 @@ class Effects:
         self.flash = 0.0            # 0..1 screen flash strength
         self.flash_color = (255, 255, 255)
         self._flash_surface = None
+        self._shades = {}           # fire-text gradients, reused: (width, height, flicker step) -> Surface
         # The in-arena score (see hud.py): what it shows counts up toward the real score.
         self.shown: dict[int, float] = {}   # player idx -> score shown right now
         self.bump: dict[int, float] = {}    # player idx -> 1 just after a gain, fading to 0
@@ -254,7 +267,7 @@ class Effects:
     @staticmethod
     def _flame_points(x, y, r, lean):
         """A teardrop: round at the bottom, pointed at the top (leaning with the flame's drift)."""
-        pts = [(x + math.cos(a) * r, y + math.sin(a) * r) for a in (i * math.pi / 6 for i in range(7))]
+        pts = [(x + cx * r, y + sy * r) for cx, sy in _FLAME_ROUND]
         return pts + [(x + lean, y - r * 2.6)]
 
     def _draw_flame(self, renderer, p, f):
@@ -282,15 +295,25 @@ class Effects:
         for dx, dy in ((-spread, 0), (spread, 0), (0, -spread), (0, spread)):
             renderer.screen.blit(glow, rect.move(dx + self.rng.randint(-1, 1), dy - self.rng.randint(0, 2)))
         letters = font.render(pop.text, True, (255, 255, 255))
-        shade = pygame.Surface(letters.get_size(), pygame.SRCALPHA)
-        h = shade.get_height()
-        flicker = self.rng.uniform(-0.08, 0.08)
-        for row in range(h):
-            shade.fill((*_fire_color(row / h * 0.9 + flicker), 255), pygame.Rect(0, row, shade.get_width(), 1))
-        letters.blit(shade, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        letters.blit(self._fire_shade(letters.get_size(), self.rng.randint(-4, 4)), (0, 0),
+                     special_flags=pygame.BLEND_RGBA_MULT)
         letters.set_alpha(alpha)
         renderer.screen.blit(letters, letters.get_rect(center=center).move(0, -self.rng.randint(0, 1)))
         return rect.width
+
+    def _fire_shade(self, size, step):
+        """Yellow at the top to red at the bottom, nudged up or down by a flicker step (-4..4).
+        Built once per size and step, then reused."""
+        key = (*size, step)
+        shade = self._shades.get(key)
+        if shade is None:
+            if len(self._shades) > 80:
+                self._shades.clear()
+            w, h = size
+            shade = self._shades[key] = pygame.Surface(size, pygame.SRCALPHA)
+            for row in range(h):
+                shade.fill((*_fire_color(row / h * 0.9 + step * 0.02), 255), pygame.Rect(0, row, w, 1))
+        return shade
 
     def draw_flash(self, surface):
         """Full-screen color flash, drawn last on the real display."""
