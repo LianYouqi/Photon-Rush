@@ -80,6 +80,8 @@ class Renderer:
         self._notice, self._notice_until = "", 0.0
         self.board = None   # leaderboard to show, set by App each frame (see App.board_view)
         self._border, self._border_key = None, None   # the arena's neon frame, built once per size
+        self._hot_border = None                       # its white-hot version for the final rush
+        self._counts = {}                             # countdown numbers, reused: (text, size, colour)
         self._grid, self._grid_key = None, None       # the arena's background grid, built once per size
         self._texts = {}   # rendered text, reused: (text, size, colour) -> Surface (see text())
         self._glows = {}   # soft additive glows, reused: (colour, radius, strength step) -> Surface
@@ -204,12 +206,25 @@ class Renderer:
             self.text("ADMIN", 18, (255, 196, 0), midright=(C.WINDOW_W // 2 - 115, 35))   # left of the timer
         secs = int(math.ceil(game.time_left))
         color = TEXT
+        if game.phase == "playing" and game.final_rush and C.ROUND_BANNERS:
+            color = lighten(HEAT[1], 0.35)
         if game.phase == "playing" and secs <= 10 and int(self.t * 2) % 2 == 0:
             color = RED
         pill = pygame.Rect(0, 0, 190, 46)
         pill.center = (C.WINDOW_W // 2, 35)
         pygame.draw.rect(self.screen, PANEL, pill, border_radius=23)
-        self.text(f"{secs // 60}:{secs % 60:02d}", 34, color, center=pill.center)
+        self.text(f"{secs // 60}:{secs % 60:02d}", 34, color, center=(pill.centerx, pill.centery - (2 if C.TIMER_BAR else 0)))
+        rush = game.phase == "playing" and game.final_rush and C.ROUND_BANNERS
+        if rush:      # the final rush: the pill glows hot
+            pygame.draw.rect(self.screen, lerp(PANEL, HEAT[1], 0.5 + 0.5 * math.sin(self.t * 7)), pill, 2,
+                             border_radius=23)
+        if C.TIMER_BAR and game.phase == "playing" and game.round_seconds > 0:
+            left = max(0.0, min(1.0, game.time_left / game.round_seconds))
+            bar = pygame.Rect(pill.x + 30, pill.bottom - 8, pill.width - 60, 4)
+            pygame.draw.rect(self.screen, lerp(PANEL, DIM, 0.35), bar, border_radius=2)
+            fill = RED if secs <= 10 else (HEAT[1] if rush else lerp(DIM, TEXT, 0.5))
+            pygame.draw.rect(self.screen, fill, (bar.x, bar.y, max(2, round(bar.width * left)), bar.height),
+                             border_radius=2)
         if self.t < self._notice_until:
             box = self.font(18).size(self._notice)
             panel = pygame.Rect(0, 0, box[0] + 32, box[1] + 14)
@@ -231,12 +246,13 @@ class Renderer:
             for i in range(1, rows):
                 pygame.draw.line(self._grid, GRID, (0, i * ah // rows), (aw, i * ah // rows))
         self.screen.blit(self._grid, arena)
-        self.draw_arena_border(arena)
+        self.draw_arena_border(arena, game.phase == "playing" and game.final_rush and C.ROUND_BANNERS)
 
         for p in game.players:
             if C.SLIDE:      # no track to draw when blasters stay put
                 self.draw_rail(p)
         self.draw_hud(game)                 # behind the targets, so it never hides one
+        self.draw_countdown(game)           # (this too)
         for tg in game.targets:
             self.draw_target(tg)
         for pop in game.pops:
@@ -254,9 +270,10 @@ class Renderer:
     BORDER_PAD = 16   # how far the border's glow reaches past the arena's edge
     BORDER_MIDDLE = ((130, 95, 255), (235, 75, 175))   # violet and pink between P1's and P2's colours
 
-    def draw_arena_border(self, arena):
+    def draw_arena_border(self, arena, hot=False):
         """A neon frame: P1's colour on the left flowing through violet and pink into P2's on the
-        right, with a soft glow that slowly breathes and bright corner accents."""
+        right, with a soft glow that slowly breathes and bright corner accents. hot (the final
+        rush): a white-hot glow pulses over it."""
         if not C.ARENA_BORDER_GLOW:
             pygame.draw.rect(self.screen, BORDER, arena, 3)
             return
@@ -264,6 +281,7 @@ class Renderer:
         key = (arena.size, colors)
         if self._border_key != key:
             self._border, self._border_key = self._build_border(arena.size, colors), key
+            self._hot_border = self._build_border(arena.size, colors, hot=True)[0]   # now, not mid-round
         glow, line = self._border
         alpha = int(255 * (0.7 + 0.3 * math.sin(self.t * 1.6)))     # the glow slowly breathes
         ox, oy = arena.x - self.BORDER_PAD, arena.y - self.BORDER_PAD
@@ -271,10 +289,16 @@ class Renderer:
             strip.set_alpha(alpha)
             self.screen.blit(strip, (ox + x, oy + y))
             self.screen.blit(crisp, (ox + x, oy + y))
+        if hot:
+            pulse = int(255 * (0.25 + 0.75 * (0.5 + 0.5 * math.sin(self.t * 7))))
+            for strip, (x, y) in self._hot_border:
+                strip.set_alpha(pulse)
+                self.screen.blit(strip, (ox + x, oy + y))
 
-    def _build_border(self, size, colors):
+    def _build_border(self, size, colors, hot=False):
         """The frame's two layers, a wide soft glow and the crisp line with its corners, each cut
-        into four strips (top, bottom, left, right) so the empty middle is never drawn."""
+        into four strips (top, bottom, left, right) so the empty middle is never drawn. hot: a
+        brighter, whiter glow (for the final rush)."""
         w, h = size
         pad = self.BORDER_PAD
         left, right = colors
@@ -300,7 +324,7 @@ class Renderer:
                 pygame.draw.line(surf, (*lighten(c, lift), alpha), (x, y0), (x, y1), width)
 
         for width, alpha in ((26, 24), (16, 50), (9, 100)):  # widest and faintest first
-            frame(glow, width, alpha)
+            frame(glow, width, min(255, alpha * 2) if hot else alpha, 0.55 if hot else 0.0)
         frame(line, 3, 255, 0.15)
         arm = 34                                          # bright L-shaped corner accents
         for cx, cy, dx, dy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
@@ -337,6 +361,25 @@ class Renderer:
                     self.screen.blit(gain, gain.get_rect(midleft=(rect.right + 12, rect.centery - 8 - 70 * t)))
             if C.STREAK:
                 self._draw_hud_streak(p, x, rect.bottom + 6)
+
+    def draw_countdown(self, game):
+        """The last COUNTDOWN_SECONDS in big see-through numbers in the middle of the arena, behind
+        the targets. Each one punches in as its second starts; the last three are red and bolder."""
+        if C.COUNTDOWN_SECONDS <= 0 or game.phase != "playing" or not 0 < game.time_left <= C.COUNTDOWN_SECONDS:
+            return
+        n = math.ceil(game.time_left)
+        into = n - game.time_left                         # 0 as this second starts -> 1 at its end
+        final = n <= 3
+        size = round((300 if final else 240) * (1 + 0.3 * max(0.0, 1 - into / 0.15)))
+        color = RED if final else TEXT
+        key = (str(n), size, color)
+        img = self._counts.get(key)
+        if img is None:
+            if len(self._counts) > 120:
+                self._counts.clear()
+            img = self._counts[key] = self.font(size).render(str(n), True, color)
+        img.set_alpha(int(255 * (0.42 if final else 0.22) * (1 - 0.55 * into)))
+        self.screen.blit(img, img.get_rect(center=self.to_screen(C.ARENA_W / 2, C.ARENA_H * 0.55)))
 
     def _draw_hud_streak(self, p, x, top):
         """The multiplier ("x3") and one pip per hit toward the next one (all lit at the max)."""

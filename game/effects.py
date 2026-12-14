@@ -78,6 +78,7 @@ class Popup:
     img_size: int = 0
     sub_img: object = None
     slot: tuple = ()         # (kind, player): a new popup in the same slot replaces the old one
+    rise: float = 40.0       # px/s it drifts up (0 for banners that stay put)
 
 
 @dataclass
@@ -99,6 +100,7 @@ class Effects:
         self.flash_color = (255, 255, 255)
         self._flash_surface = None
         self._shades = {}           # fire-text gradients, reused: (width, height, flicker step) -> Surface
+        self._rush = False          # whether the final rush was on last frame (to announce it once)
         # The in-arena score (see hud.py): what it shows counts up toward the real score.
         self.shown: dict[int, float] = {}   # player idx -> score shown right now
         self.bump: dict[int, float] = {}    # player idx -> 1 just after a gain, fading to 0
@@ -108,8 +110,13 @@ class Effects:
     # ---- reacting to the game ------------------------------------------
     def handle(self, events, game):
         self._track_scores(game)
+        rush, self._rush = self._rush, game.phase == "playing" and game.final_rush
         if not C.EFFECTS:
             return
+        if self._rush and not rush and game.round_seconds > C.FINAL_RUSH_SECONDS and C.ROUND_BANNERS:
+            self._banner("FINAL RUSH!", (255, 170, 60), life=1.7, size=86, sub="FASTER TARGETS", fire=1.0)
+            self.flash_screen((255, 140, 40), 0.22)
+            self.add_shake(C.SHAKE_SHOT)
         for event in events:
             kind = event[0]
             if kind == "shot":
@@ -159,8 +166,15 @@ class Effects:
                 _, idx, name = event
                 x, y = self._near_blaster(game.players[idx])
                 self.popups.append(Popup(x, y, f"{name} ended", (130, 140, 165), life=0.9))
+            elif kind == "round_start" and C.ROUND_BANNERS:
+                self._banner("GO!", (255, 255, 255), life=0.9, size=130)
             elif kind == "round_end":
                 self.flash_screen((255, 255, 255), 0.5)
+
+    def _banner(self, text, color, life, size, sub="", fire=0.0):
+        """A big announcement that punches in mid-arena and stays put while it fades."""
+        self._callout(Popup(C.ARENA_W / 2, C.ARENA_H * 0.42, text, color, life=life, size=size, sub=sub,
+                            punch=True, fire=fire, slot=("banner",), rise=0.0))
 
     def _callout(self, popup):
         """Show a callout, replacing the one already in its slot (so "x3 lost" never lands on top
@@ -232,7 +246,7 @@ class Effects:
         self.particles = [p for p in self.particles if p.age < p.life]
         for pop in self.popups:
             pop.age += dt
-            pop.y -= 40 * dt
+            pop.y -= pop.rise * dt
             if pop.fire > 0 and pop.age < pop.life * 0.8:
                 self._flames(pop, dt)
         self.popups = [pop for pop in self.popups if pop.age < pop.life]

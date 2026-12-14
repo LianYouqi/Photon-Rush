@@ -143,6 +143,12 @@ TARGET_GLOW = True             # a soft glow around each target, so it stands ou
 TARGET_TIMERS = True           # a thin ring around each target that runs down with its time left
 TARGET_RIPPLE = True           # a ripple where a new target appears
 
+# Round feedback (drawing only)
+ROUND_BANNERS = True           # a big "GO!" when a round starts and "FINAL RUSH!" when the final rush
+                               # begins (the border then pulses white-hot and the timer turns orange)
+COUNTDOWN_SECONDS = 10         # the last seconds count down in big numbers behind the targets (0 = off)
+TIMER_BAR = True               # a bar under the timer showing how much of the round is left
+
 # Aim guide: dashed line showing where the laser will go
 AIM_GUIDE = True               # set False to hide it
 AIM_DASH = 14                  # length of each dash
