@@ -529,19 +529,28 @@ class Renderer:
         s = C.BEAM_SHIMMER
         jitter = 1.0 + random.uniform(-s, s)
         glow_f = min(1.0, f * (1.0 + random.uniform(-s, s) * 0.6))
-        core_w = max(2, round(b.width / 3 * (1.0 + random.uniform(-s, s))))
-        w = max(1, round(b.width))                  # the beam itself = its hitbox width
-        glow_w = max(1, round((w + 8) * jitter))
-        glow_c, beam_c = lerp(BG, color, 0.3 * glow_f), lerp(BG, color, 0.9 * f)
-        core_c = lerp(BG, (255, 255, 255), glow_f)
+        # A landed beam fades by narrowing to a thread while it stays bright (darkening it turned
+        # wide beams into dull brown planks). While it is fully lit it is exactly as wide as its
+        # hitbox, so what you see is still what it hit.
+        narrow = f ** 0.6
+        full = max(1.0, b.width)
+        w = max(1, round(full * narrow))
+        core_w = max(1, round(full / 3 * narrow * (1.0 + random.uniform(-s, s))))
+        # The glow around it, outermost first: (brightness, x the beam's width, + px). A wide beam
+        # gets a three-step soft edge, so it reads as light rather than a flat band.
+        halos = ((0.08, 1.55, 16), (0.16, 1.32, 10), (0.28, 1.12, 5)) if full >= 14 else ((0.26, 1.0, 9),)
+        layers = [(lerp(ARENA_BG, color, t + 0.14 * glow_f), max(1, round((full * m + add) * narrow * jitter)))
+                  for t, m, add in halos]
+        beam_c = lerp(ARENA_BG, color, 0.6 + 0.4 * f)
+        layers += [(beam_c, w), (lerp(lighten(color, 0.55), (255, 255, 255), glow_f), core_w)]
         done, head = 0.0, points[0]
         for (p, q), length in zip(zip(points, points[1:]), legs):
             if done >= reached or length == 0:
                 break
             k = min(1.0, (reached - done) / length)
             head = (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
-            for color, width in ((glow_c, glow_w), (beam_c, w), (core_c, core_w)):
-                pygame.draw.line(self.screen, color, p, head, width)
+            for layer_c, width in layers:
+                pygame.draw.line(self.screen, layer_c, p, head, width)
             if done > 0:                              # round off the corner at a bounce
                 pygame.draw.circle(self.screen, beam_c, p, max(1, w // 2))
             done += length
