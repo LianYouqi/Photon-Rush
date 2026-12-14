@@ -217,6 +217,10 @@ is no slide.
    blasters straight ahead before starting.
 6. **Check the link:** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py --monitor`
    shows both blasters' raw readings, the mapped aim and fire, and the readings per second.
+   **Measure the delay:** `.\.venv\Scripts\python.exe tools\blaster_latency.py` (game closed)
+   runs a timestamped copy of the hub program for 20 s and reports readings/s, the ping round
+   trip, and the backlog (how far readings fall behind) with the blasters still and turning.
+   Try other hub settings with `--wait 20` or `--deadband 1` and compare.
 7. **Calibrate:** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py` walks through
    turn direction and fire threshold for the left blaster, then the right one, and saves
    them in `calibration.json` as `"<hub name> left"` and `"<hub name> right"` (not

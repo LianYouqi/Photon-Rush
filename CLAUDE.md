@@ -17,6 +17,7 @@ Windows, PowerShell. Always use the venv Python (3.14) and run from the project 
 .\.venv\Scripts\python.exe tools\calibrate_blaster.py --monitor   # live hub readings + readings/s
 .\.venv\Scripts\python.exe tools\calibrate_blaster.py [--blaster left|right]   # writes calibration.json
 .\.venv\Scripts\python.exe tools\latency_test.py --selftest
+.\.venv\Scripts\python.exe tools\blaster_latency.py [--wait 20] [--deadband 1]   # hub delay: rate, ping, backlog
 ```
 
 - Run the game as a module (`-m game`). `python game/main.py` fails because of package imports.
@@ -59,6 +60,7 @@ Windows, PowerShell. Always use the venv Python (3.14) and run from the project 
 - `TravelTracker` (in `input/hub_controller.py`) handles overtravel: instead of clamping at the calibrated ends, it learns how far each axis really reaches (capped by `config.OVERTRAVEL_ALLOWANCE`) and squeezes that onto the limits, so there is no dead zone when a blaster is pushed past an end. It resets when `HubLink.sessions` changes, because the hub re-zeroes its angles on reconnect. `Calibration.to_state` is still the plain clamped mapping; the game and the monitor tool use `normalize` + `TravelTracker` instead.
 - `calibration.json` entries may carry extra hand-written fields such as `note`; the loader ignores them and `save_calibration` preserves them.
 - Controllers are created lazily and cached in `App.controllers`, so switching menu modes never reconnects a hub. Players with no entry in `HUB_BLASTERS` fall back to the keyboard.
+- `tools/blaster_latency.py` runs `hub/latency_probe.py` (blaster_hub.py's loop plus a hub-ms timestamp on each line and a `p` -> `pong` stdin reply; the tool rewrites its `WAIT_MS` / `DEADBAND` lines) to measure readings/s, round trip and backlog (arrival minus hub time, relative to the quickest). `summarize` is pure; `--selftest` checks it.
 - `hub/latency_hub.py` and `tools/latency_test.py` belong to the earlier BLE-broadcast experiment. Broadcast was rejected (about 10 updates/s) in favour of a connected link.
 
 **Assets:** `game/assets.py` resolves files from the project root, and every lookup returns `None` if the file is missing, so the game runs silently with no assets. The expected file names are in `assets/README.md`. `find_sounds(name)` also returns numbered variants (`name_1`, `name_2`, ...), and `AudioManager.play` picks one at random. Record third-party assets in `assets/CREDITS.md`.
