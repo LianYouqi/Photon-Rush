@@ -183,7 +183,7 @@ ABILITY_TYPES = {
     "ricochet": dict(weight=1, radius=22, speed=(70, 120), life=(6.0, 9.0), points=0, color=(0, 215, 215),
                      glitch_every=(0.1, 0.3), glitch_distance=80, duration=10.0),
 }
-GROW_WIDTH_BONUS = 30              # px added to the laser while "grow" is active
+GROW_WIDTH_BONUS = 60              # px added to the laser while "grow" is active
 RICOCHET_BOUNCES = 3               # extra wall bounces per shot while "ricochet" is active, added to the
                                    # player's own LASER_BOUNCES (0 = none),
                                    # off every wall, the blasters' own bottom wall included.
