@@ -222,6 +222,13 @@ HUB_BLASTERS = ["left", "right"]
 # It starts fresh each time a hub connects.
 OVERTRAVEL_ALLOWANCE = 0.5
 
+# Aim smoothing for the physical blasters (keyboard aim is not affected). The hub's angle comes
+# in whole degrees, wobbles a little at rest and arrives in bursts, so raw aim twitches. This
+# smooths it heavily when a blaster is still or turning slowly, and less the faster it turns.
+AIM_SMOOTHING = True
+AIM_SMOOTH_MIN_CUTOFF = 1.5    # lower = steadier when still, but slow turns trail a little more
+AIM_SMOOTH_BETA = 0.08         # higher = less trailing on fast turns, a bit less smoothing
+
 # Player look and placement: (name, color, shape, edge of the arena)
 # Players on the same edge are spaced equally along it (two on the bottom: one third and
 # two thirds across). Targets stay where every player can aim at them (see AIM_LIMIT).

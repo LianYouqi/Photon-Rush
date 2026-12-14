@@ -221,6 +221,9 @@ is no slide.
    runs a timestamped copy of the hub program for 20 s and reports readings/s, the ping round
    trip, and the backlog (how far readings fall behind) with the blasters still and turning.
    Try other hub settings with `--wait 20` or `--deadband 1` and compare.
+   The game smooths each blaster's aim (`AIM_SMOOTHING` in config): steady when held still,
+   quick on fast turns. Lower `AIM_SMOOTH_MIN_CUTOFF` for steadier aim, raise `AIM_SMOOTH_BETA`
+   for snappier fast turns, or set `AIM_SMOOTHING = False` for raw aim.
 7. **Calibrate:** `.\.venv\Scripts\python.exe tools\calibrate_blaster.py` walks through
    turn direction and fire threshold for the left blaster, then the right one, and saves
    them in `calibration.json` as `"<hub name> left"` and `"<hub name> right"` (not

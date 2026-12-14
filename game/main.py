@@ -38,7 +38,8 @@ def build_controller(i, source, links=None):
             print(f"No calibration saved for the {blaster} blaster, using defaults. "
                   f"Run: python tools/calibrate_blaster.py --blaster {blaster}")
         return HubController(name, blaster, calibration, link=links[name],
-                             aim_limit=C.AIM_LIMIT, overtravel=C.OVERTRAVEL_ALLOWANCE)
+                             aim_limit=C.AIM_LIMIT, overtravel=C.OVERTRAVEL_ALLOWANCE,
+                             smoothing=(C.AIM_SMOOTH_MIN_CUTOFF, C.AIM_SMOOTH_BETA) if C.AIM_SMOOTHING else None)
     if source == "hub":
         print(f"No blaster configured for P{i + 1} (see HUB_BLASTERS in game/config.py); using the keyboard.")
     return KeyboardController(KEYMAPS[i], C.AIM_LIMIT, slide=C.SLIDE)

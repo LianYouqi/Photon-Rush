@@ -121,6 +121,45 @@ class TravelTracker:
                 _squeeze(a, self.aim_lo, self.aim_hi) * self.aim_limit)
 
 
+# ---- smoothing ----------------------------------------------------------
+
+class OneEuroFilter:
+    """Adaptive smoothing (the "1 euro filter", Casiez et al. 2012) for the aim.
+
+    The hub's angle comes in whole degrees, wobbles by a degree or so at rest, and arrives
+    over Bluetooth in bursts, so the raw aim twitches and steps. This smooths a lot while
+    the blaster is still or turning slowly (no twitching) and less and less the faster it
+    turns (fast flicks stay quick). Run it every frame, so the aim also glides between bursts.
+      min_cutoff  Hz: lower = smoother when still, but slow turns lag a little more
+      beta        how quickly smoothing drops off with speed: higher = less lag on fast turns
+    """
+
+    def __init__(self, min_cutoff=1.5, beta=0.08, d_cutoff=1.0):
+        self.min_cutoff, self.beta, self.d_cutoff = float(min_cutoff), float(beta), float(d_cutoff)
+        self.reset()
+
+    def reset(self):
+        self.value = None
+        self.speed = 0.0
+
+    @staticmethod
+    def _alpha(cutoff, dt):
+        tau = 1.0 / (2 * math.pi * cutoff)
+        return 1.0 / (1.0 + tau / dt)
+
+    def __call__(self, x, dt):
+        if self.value is None:
+            self.value = float(x)
+            return self.value
+        if dt <= 0:
+            return self.value
+        raw_speed = (x - self.value) / dt
+        self.speed += self._alpha(self.d_cutoff, dt) * (raw_speed - self.speed)
+        cutoff = self.min_cutoff + self.beta * abs(self.speed)
+        self.value += self._alpha(cutoff, dt) * (x - self.value)
+        return self.value
+
+
 def load_calibration(hub_name, path=CALIBRATION_FILE):
     """Returns (Calibration, found). Missing file/entry gives defaults and found=False."""
     try:
@@ -298,7 +337,9 @@ class HubController(Controller):
     """One blaster ("left" or "right") on the shared hub. The blasters have no slide any more,
     so the slide reading is always 0 (config.SLIDE must be False)."""
 
-    def __init__(self, name, blaster, calibration=None, link=None, aim_limit=75.0, overtravel=0.5):
+    def __init__(self, name, blaster, calibration=None, link=None, aim_limit=75.0, overtravel=0.5,
+                 smoothing=None):
+        """smoothing: (min_cutoff, beta) for the aim's OneEuroFilter, or None for raw aim."""
         if blaster not in BLASTERS:
             raise ValueError(f"blaster must be one of {BLASTERS}, got {blaster!r}")
         self.name = name
@@ -306,6 +347,7 @@ class HubController(Controller):
         self.calibration = calibration or Calibration()
         self.link = link or HubLink(name)
         self.travel = TravelTracker(aim_limit, overtravel)
+        self.smoother = OneEuroFilter(*smoothing) if smoothing else None
         self._session = getattr(self.link, "sessions", 0)
 
     @property
@@ -322,7 +364,11 @@ class HubController(Controller):
         if session != self._session:            # the hub restarted: its angles re-zeroed
             self._session = session
             self.travel.reset()
+            if self.smoother:
+                self.smoother.reset()
         slide, aim = self.travel.update(*self.calibration.normalize(0, turn_raw))
+        if self.smoother:
+            aim = self.smoother(aim, dt)
         state = ControllerState(slide, aim, force >= self.calibration.fire_threshold)
         if time.perf_counter() - t > STALE_SECONDS:
             state.fire = False                  # hub went quiet: hold position, never fire
