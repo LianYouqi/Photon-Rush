@@ -31,7 +31,7 @@ Setup if the venv is missing: `py -3.14 -m venv .venv`, then
 | 3 / 4 (P1), 7 / 8 (P2) | admin only: fewer / more wall bounces for that player's laser on every shot; stacks with the ricochet power-up (`LASER_BOUNCE_KEYS`, starting values `LASER_BOUNCES`) |
 | Backspace | end the round now and go to the results (also works while paused; `END_ROUND_KEY`). These scores are not saved to the leaderboard unless `LEADERBOARD_SAVE_ENDED = True` |
 | L | menu: show / hide the leaderboard |
-| A-Z, 0-9, Backspace, Enter | after a round: type your initials for the leaderboard |
+| A-Z, 0-9, Backspace, Enter | after a round: type your name for the leaderboard |
 | M | mute |
 | F5 | reload target settings from `game/config.py` |
 | F11 | fullscreen |
@@ -73,7 +73,7 @@ Modes are listed in `MODES` in `game/config.py`.
   (not committed; it belongs to this computer), with points, targets hit, shots, accuracy,
   best streak and the date. Solo and Double are kept separately; the screen shows the top 10.
   After a round the results show on their own for 5 seconds (Enter skips the wait), then the
-  leaderboard fades in and each player types up to 3 initials and presses Enter (Enter alone
+  leaderboard fades in and each player types a name of up to 10 letters or digits (`LEADERBOARD_NAME_LEN`) and presses Enter (Enter alone
   keeps P1 / P2). Results are saved the moment the round ends, so quitting early loses
   nothing. L on the menu shows the leaderboard any time. Delete `leaderboard.json` to reset
   it. Set in `LEADERBOARD*` in `game/config.py`.
@@ -86,7 +86,7 @@ Modes are listed in `MODES` in `game/config.py`.
   end: 0.6x size, 1.8x speed). Points stay the same. Set in `TARGET_RAMP*`.
 - **Final rush:** in the last 30 seconds (`FINAL_RUSH_SECONDS`) only standard and small
   targets appear (`FINAL_RUSH_TYPES`), and they move 1.25x faster on top of the ramp
-  (`FINAL_RUSH_SPEED`). Rounds last 2 minutes (`ROUND_SECONDS`).
+  (`FINAL_RUSH_SPEED`). Rounds last 1 minute 30 seconds (`ROUND_SECONDS`).
 - **Changing targets while the game runs:** edit `TARGET_TYPES` or the ramp in
   `game/config.py`, save, and press **F5**. New targets use the new settings. If the file
   has a mistake, the game says so and keeps the old settings. From code:
@@ -171,7 +171,7 @@ Modes are listed in `MODES` in `game/config.py`.
 
 ## Settings
 
-Everything tunable is in [`game/config.py`](game/config.py): round length (2 minutes,
+Everything tunable is in [`game/config.py`](game/config.py): round length (90 seconds,
 `ROUND_SECONDS`), fire cooldown, laser width, piercing and bounces, beam duration, aim limit,
 target count, target types, power-ups, difficulty ramp and final rush, streaks, the
 leaderboard, the solo shooter's edge (`SOLO_EDGE`), aim guide, volumes, effects, the visual

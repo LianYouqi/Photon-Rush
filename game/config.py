@@ -25,7 +25,7 @@ MODES = [
 ]
 
 # Rules
-ROUND_SECONDS = 120             # 2 minutes
+ROUND_SECONDS = 90              # 1 minute 30 seconds
 FIRE_COOLDOWN = 0.35
 BEAM_SECONDS = 0.22            # how long a laser stays on screen (drawing only; hits are instant)
 BEAM_GROW_SECONDS = 0.04       # the beam shoots out from the muzzle over this time, then fades
@@ -98,7 +98,7 @@ EDGE_MARGIN = 40               # keeps blasters off the arena corners
 # Leaderboard: every player's result of every round is saved in leaderboard.json (not
 # committed: it belongs to this computer), per game mode. After a round the results show on
 # their own for LEADERBOARD_DELAY seconds, then the leaderboard fades in and each player types
-# initials. L on the menu shows it.
+# a name. L on the menu shows it.
 END_ROUND_KEY = "backspace"    # ends the round early and goes to the results (a pygame key name)
 LEADERBOARD_SAVE_ENDED = False # True = rounds ended early with END_ROUND_KEY are saved to the leaderboard too
 RESTART_KEY = "r"              # during a round: start it again from the beginning right away (not saved)
@@ -109,7 +109,7 @@ LEADERBOARD = True
 LEADERBOARD_SIZE = 10          # scores shown per mode (all of them are saved)
 LEADERBOARD_DELAY = 5.0        # seconds after a round before the leaderboard appears
 LEADERBOARD_FADE = 0.8         # seconds it takes to fade in
-LEADERBOARD_NAME_LEN = 3       # letters in a name (arcade-style initials)
+LEADERBOARD_NAME_LEN = 10      # most letters / digits in a name (3 = arcade-style initials)
 
 # Audio (files go in assets/sounds and assets/music, see assets/README.md)
 SFX_VOLUME = 0.8               # 0.0 - 1.0
@@ -204,7 +204,7 @@ ABILITY_TYPES = {
                      glitch_every=(0.1, 0.3), glitch_distance=80, duration=10.0),
 }
 GROW_WIDTH_BONUS = 60              # px added to the laser while "grow" is active
-RICOCHET_BOUNCES = 3               # extra wall bounces per shot while "ricochet" is active, added to the
+RICOCHET_BOUNCES = 2               # extra wall bounces per shot while "ricochet" is active, added to the
                                    # player's own LASER_BOUNCES (0 = none),
                                    # off every wall, the blasters' own bottom wall included.
 

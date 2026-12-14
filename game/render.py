@@ -1067,8 +1067,11 @@ class Renderer:
                     pygame.draw.rect(self.screen, lerp(PANEL, (255, 196, 0), 0.25 + 0.2 * glow), band, border_radius=8)
                 gold = (255, 196, 0) if i == 0 else TEXT
                 self.text(f"{i + 1}.", 18, DIM, midright=(rect.x + 44, y))
-                self.text(e["name"], 20, gold, midleft=(rect.x + 56, y))
-                self.text(f"{e['score']:,}", 20, gold, midright=(rect.x + 210, y))
+                score = self.text(f"{e['score']:,}", 20, gold, midright=(rect.x + 262, y))
+                room, size = score.left - 8 - (rect.x + 56), 20
+                while size > 11 and self.font(size).size(e["name"])[0] > room:
+                    size -= 1
+                self.text(e["name"], size, gold, midleft=(rect.x + 56, y))
                 self.text(f"{e.get('targets', 0)} hit  {e.get('accuracy', 0)}%", 15, DIM,
                           midright=(rect.right - 16, y + 1))
             else:
@@ -1080,7 +1083,7 @@ class Renderer:
         """Menu: L shows the chosen mode's leaderboard over the menu."""
         self.overlay.fill((8, 11, 20, 250))
         self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
-        rect = pygame.Rect(0, 0, 360, C.ARENA_H - 110)
+        rect = pygame.Rect(0, 0, 390, C.ARENA_H - 110)
         rect.center = (C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y + C.ARENA_H // 2 - 14)
         self.draw_leaderboard(rect, self.board["mode"], self.board["entries"])
         self.text("Left / Right: other mode      L: close      Enter: play", 18, DIM,
@@ -1106,12 +1109,13 @@ class Renderer:
         self.screen.blit(self._layer, (0, 0))
 
     def draw_naming(self):
-        """After a round: each player types initials for their (already saved) score."""
+        """After a round: each player types a name for their (already saved) score."""
         p, typed, rank, more = self.board["naming"]
         self.overlay.fill((8, 11, 20, 170))
         self.screen.blit(self.overlay, (C.ARENA_X - self.OVERLAY_PAD, C.ARENA_Y - self.OVERLAY_PAD))
         cx, cy = C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y + C.ARENA_H // 2
-        box = pygame.Rect(0, 0, 520, 300)
+        n = C.LEADERBOARD_NAME_LEN
+        box = pygame.Rect(0, 0, max(520, min(760, 120 + n * 64)), 300)
         box.center = (cx, cy)
         pygame.draw.rect(self.screen, PANEL, box, border_radius=22)
         pygame.draw.rect(self.screen, p.color, box, 3, border_radius=22)
@@ -1120,7 +1124,9 @@ class Renderer:
                   center=(cx, box.top + 46))
         self.text(f"{p.name}   {points_label(p.score)}   #{rank} in {self.board['mode']}", 22, p.color,
                   center=(cx, box.top + 94))
-        n, size, gap = C.LEADERBOARD_NAME_LEN, 62, 14
+        gap = 14 if n <= 4 else 8
+        size = max(28, min(62, (box.width - 60 - (n - 1) * gap) // n))   # letter boxes fit the panel
+        letter = max(20, int(size * 0.72))
         x = cx - (n * size + (n - 1) * gap) // 2
         for i in range(n):   # one box per letter; the next one to type blinks
             slot = pygame.Rect(x + i * (size + gap), box.top + 128, size, size + 10)
@@ -1128,8 +1134,8 @@ class Renderer:
             pygame.draw.rect(self.screen, (32, 41, 64), slot, border_radius=10)
             pygame.draw.rect(self.screen, TEXT if current else BORDER, slot, 3 if current else 1, border_radius=10)
             if i < len(typed):
-                self.text(typed[i], 44, TEXT, center=slot.center)
-        self.text("Type your initials, then press Enter", 20, DIM, center=(cx, box.bottom - 56))
+                self.text(typed[i], letter, TEXT, center=slot.center)
+        self.text("Type your name, then press Enter", 20, DIM, center=(cx, box.bottom - 56))
         note = f"(then {self.board_next_name(more)})" if more else "Backspace to fix a letter"
         self.text(note, 16, lerp(DIM, PANEL, 0.3), center=(cx, box.bottom - 28))
 
@@ -1150,7 +1156,7 @@ class Renderer:
         glide = shown * shown * (3 - 2 * shown)            # ease in and out
         cx = C.ARENA_X + int(C.ARENA_W * (0.5 + (0.34 - 0.5) * glide))
         if shown > 0:
-            rect = pygame.Rect(0, 0, 340, C.ARENA_H - 60)
+            rect = pygame.Rect(0, 0, 370, C.ARENA_H - 60)
             rect.center = (C.ARENA_X + int(C.ARENA_W * 0.81), C.ARENA_Y + C.ARENA_H // 2)
             self._draw_faded(shown, lambda: self.draw_leaderboard(rect, board["mode"], board["entries"],
                                                                   board["new"]))
