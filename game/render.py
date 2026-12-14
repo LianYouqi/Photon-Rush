@@ -125,7 +125,7 @@ class Renderer:
             effects.draw_flash(self.display)
 
     def draw_header(self, game):
-        self.text("TABLETOP LASER ARENA", 18, DIM, midleft=(20, 35))
+        self.text("PHOTON RUSH", 18, DIM, midleft=(20, 35))
         # Two short lines, so they never reach the timer in the middle on a narrow window
         self.text("P pause   R restart   Backspace end round", 15, DIM, midright=(C.WINDOW_W - 20, 24))
         self.text("F5 reload   M mute   F11 fullscreen   Esc quit", 15, DIM, midright=(C.WINDOW_W - 20, 46))
@@ -650,7 +650,7 @@ class Renderer:
 
         # Title: small spaced subtitle, big name, and a laser line underneath
         self.text("T A B L E T O P", 22, DIM, center=(cx, top + 62))
-        title = self.text("LASER ARENA", 92, TEXT, center=(cx, top + 122))
+        title = self.text("PHOTON RUSH", 92, TEXT, center=(cx, top + 122))
         self.draw_title_laser(title.left + 10, title.right - 10, top + 180, colors)
 
         # Menu cards: one per game mode. The chosen card is lit up in an accent colour and lifted slightly.

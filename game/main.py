@@ -320,7 +320,7 @@ def fit_window():
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Tabletop Laser Arena")
+    parser = argparse.ArgumentParser(description="Photon Rush")
     parser.add_argument("--players", type=int, default=1, choices=sorted({m[1] for m in C.MODES}),
                         help="game mode to start on: 1 = solo (default), 2 = Double (two players). "
                              "You can change it on the menu.")
@@ -335,7 +335,7 @@ def main(argv=None):
     # size the window is (letterboxed if you drag it to another shape; F11 = fullscreen).
     screen = pygame.display.set_mode((C.WINDOW_W, C.WINDOW_H), pygame.SCALED | pygame.RESIZABLE, vsync=1)
     fit_window()
-    pygame.display.set_caption("Tabletop Laser Arena")
+    pygame.display.set_caption("Photon Rush")
     clock = pygame.time.Clock()
     app = App(screen, args.players, args.time, args.input)
 

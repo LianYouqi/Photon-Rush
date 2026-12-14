@@ -1,4 +1,4 @@
-﻿# Tabletop Laser Arena
+﻿# Photon Rush
 
 One- or two-player laser game. Each player has a physical blaster (turn to aim, press to fire); both blasters plug into one LEGO SPIKE Prime hub running Pybricks. A PC reads the hub and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
