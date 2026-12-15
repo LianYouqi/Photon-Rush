@@ -931,9 +931,13 @@ class Renderer:
         cx, top = C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y
         colors = [p[1] for p in C.PLAYERS]
 
-        # Title: big name and a laser line underneath
+        # Title: the course above, big name and a laser line underneath
+        if C.CREDIT_COURSE:
+            self.text(C.CREDIT_COURSE.upper(), 22, DIM, center=(cx, top + 62))
         title = self.text("PHOTON RUSH", 92, TEXT, center=(cx, top + 122))
         self.draw_title_laser(title.left + 10, title.right - 10, top + 180, colors)
+        if C.CREDIT_LINE:
+            self.text(C.CREDIT_LINE, 17, DIM, center=(cx, top + 203))
 
         # Menu cards: one per game mode. The chosen card is lit up in an accent colour and lifted slightly.
         cards = list(C.MODES)

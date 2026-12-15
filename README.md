@@ -2,6 +2,9 @@
 
 One- or two-player laser game. Each player has a physical blaster (turn to aim, press to fire); both blasters plug into one LEGO SPIKE Prime hub running Pybricks. A PC reads the hub and runs the game on a monitor or projector. With two players, they sit side by side along the same edge. Players don't shoot each other: targets appear on screen and everyone races to score the most points before the timer runs out.
 
+Made for **Tufts EN1 Simple Robotics** (instructor: Ethan Danahy) by a team including Isaac Melo
+and Kerem Hosgor. The menu shows these credits (`CREDIT_COURSE` / `CREDIT_LINE` in `game/config.py`).
+
 The keyboard stands in for the blasters, so the game can be played and tested without the hardware. `--input hub` switches to the physical blasters (see "Connecting the physical blasters").
 
 ## Run the game

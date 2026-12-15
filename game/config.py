@@ -24,6 +24,10 @@ MODES = [
     ("Double", 2, "Two blasters side by side race for the same targets"),
 ]
 
+# Credits shown on the menu: the course above the title and one line under it ("" hides either).
+CREDIT_COURSE = "Tufts EN1 Simple Robotics"
+CREDIT_LINE = "Instructor: Ethan Danahy      Team: Isaac Melo, Kerem Hosgor"
+
 # Rules
 ROUND_SECONDS = 90              # 1 minute 30 seconds
 FIRE_COOLDOWN = 0.35
