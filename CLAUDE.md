@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Photon Rush is a one- or two-player tabletop laser game. Each player has a physical blaster (turn to aim, press to fire); both blasters plug into one LEGO SPIKE Prime hub running Pybricks firmware. A PC runs the game in pygame-ce and reads the hub over Bluetooth. Players race to hit shared on-screen targets; they never shoot each other. The keyboard stands in for the blasters so everything can be developed without the hardware. README.md has the full user-facing details (controls, hardware setup, milestones).
+Photon Rush is a one- or two-player laser game. Each player has a physical blaster (turn to aim, press to fire); both blasters plug into one LEGO SPIKE Prime hub running Pybricks firmware. A PC runs the game in pygame-ce and reads the hub over Bluetooth. Players race to hit shared on-screen targets; they never shoot each other. The keyboard stands in for the blasters so everything can be developed without the hardware. README.md has the full user-facing details (controls, hardware setup, milestones).
 
 ## Commands
 
