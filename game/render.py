@@ -931,8 +931,7 @@ class Renderer:
         cx, top = C.ARENA_X + C.ARENA_W // 2, C.ARENA_Y
         colors = [p[1] for p in C.PLAYERS]
 
-        # Title: small spaced subtitle, big name, and a laser line underneath
-        self.text("T A B L E T O P", 22, DIM, center=(cx, top + 62))
+        # Title: big name and a laser line underneath
         title = self.text("PHOTON RUSH", 92, TEXT, center=(cx, top + 122))
         self.draw_title_laser(title.left + 10, title.right - 10, top + 180, colors)
 
