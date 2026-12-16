@@ -26,7 +26,7 @@ MODES = [
 
 # Credits shown on the menu: the course above the title and one line under it ("" hides either).
 CREDIT_COURSE = "Tufts EN1 Simple Robotics"
-CREDIT_LINE = "Instructor: Ethan Danahy      Team: Isaac Melo, Kerem Hosgor"
+CREDIT_LINE = "Instructor: Ethan Danahy      Created by Youqi Lian, Isaac Melo, and Kerem Hosgor"
 
 # Rules
 ROUND_SECONDS = 90              # 1 minute 30 seconds
