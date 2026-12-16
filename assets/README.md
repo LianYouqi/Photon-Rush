@@ -29,10 +29,6 @@ in the numbers), and each time it plays one of them is picked at random.
 | `menu` | start screen and game-over screen |
 | `round` | a round in progress |
 
-## fonts/ and images/
-
-Reserved for a custom HUD font and any sprites or logo. Not used by the code yet.
-
 ## Licensing
 
 Record the source and license of every file you did not make yourself in

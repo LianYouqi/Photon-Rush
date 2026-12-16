@@ -189,8 +189,7 @@ ramp and final rush settings while the game runs (`RELOADABLE` in `game/main.py`
 | `input/` | `controller.py` (the `Controller` interface and the keyboard) and `hub_controller.py` (the physical blasters) |
 | `hub/` | Pybricks programs that run on the hub: `blaster_hub.py` (the game's), `latency_probe.py` (for the latency tool) and `latency_hub.py` (the old broadcast test) |
 | `tools/` | Calibration and live monitor (`calibrate_blaster.py`); latency tools (`blaster_latency.py`, and `latency_test.py` from the broadcast test) |
-| `assets/` | Sound effects, music, fonts, images (file names listed in `assets/README.md`; credits in `assets/CREDITS.md`) |
-| `docs/` | Notes and documents (empty so far) |
+| `assets/` | Sound effects and music (file names listed in `assets/README.md`; credits in `assets/CREDITS.md`) |
 
 ## How the pieces fit
 
@@ -315,7 +314,7 @@ Blaster and hardware
 
 Display
 - Table or projector mode with each player's score and text facing their own edge
-- A logo and a custom font (`assets/fonts/` and `assets/images/` are reserved for them)
+- A logo and a custom font
 
 Project
 - Automated tests in a `tests/` folder (the checks so far were run ad hoc)

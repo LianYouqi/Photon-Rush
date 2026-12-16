@@ -46,7 +46,3 @@ def find_music(name):
     """assets/music/<name>.ogg|mp3|wav, or None."""
     return _find("music", name, MUSIC_EXTS)
 
-
-def find_font(name):
-    """assets/fonts/<name>.ttf|otf, or None."""
-    return _find("fonts", name, (".ttf", ".otf"))
